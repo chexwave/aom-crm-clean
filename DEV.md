@@ -52,3 +52,10 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - Bin is an optional free-text Location field (the shop does not use formal bin numbers). Anyone can adjust a count if they type a reason.
 - Seed flag `aom_parts_v` = 4.
 - Test script: `/workspace/aom/tools/crm_parts.py` (`--shots` also writes `/workspace/aom/screens/crm-parts4-*.png`).
+
+## Company settings
+- `company.js` + `company.css` (loaded last in `index.html` and `invoice.html`). This is the Company page; older renderers in `app.js` and `hub.js` are overridden. Other pages read shop settings from here instead of hardcoding them.
+- Storage: `aom_company` (version flag `aom_company_v` = 2). Business name is American Outboard Motors; city/state start as Cordova, MD. Street, phone, email, website, tax ID, and hours are left blank until entered.
+- Pricing defaults (25% parts markup, labor rates $125 / $100 / $150, deposit rule, **6% sales tax on parts only**, **3% card payment fee**, shop-supplies/environmental fees off), invoice terms, numbering prefixes (**EST / QTE / SO / INV / ARC**, job `J`, invoice `INV`), payment methods, and the tech roster all live here. Vendor and category markup overrides stay on the Parts page. Older long document names are kept as search aliases.
+- Round 2: tax is on by default and applies to parts only; card fee is 3% of each card payment chunk (not cash or check) and is disclosed on the invoice; document numbers are abbreviated.
+- Test script: `/workspace/aom/tools/crm_company.py` (`--shots` writes `/workspace/aom/screens/crm-company-*.png` and `/workspace/aom/screens/crm-company2-*.png`). Sample contact info used on an invoice screenshot is temporary test data only and is not saved as a default.

@@ -20,12 +20,22 @@ const INV_RATE_NAMES = { 125: "Tech", 100: "Bench", 150: "Sea trial" };
 
 function invCompany() {
   const base = {
-    businessName: "American Outboard Motors", address: "12611 Ocean Gateway, Cordova, MD 21625",
-    phone: "", email: "", website: "", hours: ""
+    businessName: "American Outboard Motors", address: "",
+    phone: "", email: "", website: "", hours: "", hoursNote: "", footer: "", logo: ""
   };
   try {
-    if (typeof companyData === "function") return Object.assign(base, companyData());
-    return Object.assign(base, JSON.parse(localStorage.getItem("aom_company") || "{}"));
+    const raw = (typeof companyData === "function")
+      ? companyData()
+      : (JSON.parse(localStorage.getItem("aom_company") || "{}") || {});
+    const c = Object.assign(base, raw);
+    if (typeof companyAddressLine === "function") c.address = companyAddressLine(c);
+    else if (c.address === "12611 Ocean Gateway, Cordova, MD 21625" && !c.street) c.address = [c.city, c.state].filter(Boolean).join(", ") || "Cordova, MD";
+    c.phone = (typeof companyPrimaryPhone === "function" ? companyPrimaryPhone(c) : c.phone) || "";
+    c.email = (typeof companyPrimaryEmail === "function" ? companyPrimaryEmail(c) : c.email) || "";
+    if (typeof companyHoursSummary === "function") c.hours = companyHoursSummary(c);
+    c.footer = (c.invoiceFooter != null && String(c.invoiceFooter).trim() !== "") ? c.invoiceFooter : (c.footer || "Thank you for your business.");
+    c.paymentMethods = (typeof companyPayMethods === "function") ? companyPayMethods() : (c.paymentMethods || ["Cash", "Check", "Card", "Transfer", "Other"]);
+    return c;
   } catch (e) { return base; }
 }
 function invSaveCompanyField(key, val) {
@@ -74,7 +84,14 @@ function invPartFlag(l) {
   if (typeof isUnlistedPart === "function" && isUnlistedPart(l)) return { cls: "new", text: "New part — not in catalog yet" };
   return null;
 }
-function invRateName(rate) { return INV_RATE_NAMES[Math.round(rate)] || "Custom"; }
+function invRateName(rate) {
+  const rates = (typeof shopRates === "function") ? shopRates() : { tech: 125, bench: 100, sea: 150 };
+  const n = Math.round(rate);
+  if (n === Math.round(rates.tech)) return "Tech";
+  if (n === Math.round(rates.bench)) return "Bench";
+  if (n === Math.round(rates.sea)) return "Sea trial";
+  return INV_RATE_NAMES[n] || "Custom";
+}
 function invNum(n, dp) {
   const v = Number(n) || 0;
   return v.toLocaleString("en-US", { minimumFractionDigits: dp == null ? 2 : dp, maximumFractionDigits: dp == null ? 2 : dp });
@@ -134,15 +151,22 @@ function invoiceModel(j, opts) {
   }));
   const partsSum = partsTotal(j);
   const servicesSum = serviceTotalOf(j);
-  const subtotal = draft ? laborTotal + partsSum + servicesSum : jobAmount(j);
-  const taxRate = parseFloat(co.taxRate) || 0; // no tax setting exists yet; kept for later
-  const tax = 0;
-  const total = subtotal + tax;
+  const subtotal = draft ? laborTotal + partsSum + servicesSum : (typeof jobSubtotal === "function" ? jobSubtotal(j) : (laborTotal + partsSum + servicesSum));
+  const addons = (typeof companyDocumentAddons === "function") ? companyDocumentAddons(j, subtotal) : { tax: 0, taxRate: 0, taxEnabled: false, supplies: 0, environmental: 0, total: 0, suppliesOn: false, envOn: false, taxLabel: "Sales tax", suppliesLabel: "Shop supplies", envLabel: "Environmental fee" };
+  const taxRate = addons.taxRate || 0;
+  const tax = addons.tax || 0;
+  const total = subtotal + (addons.total || 0);
   const deposits = (j.payments || []).filter(p => p.kind === "deposit");
-  const others = (j.payments || []).filter(p => p.kind !== "deposit");
+  const others = (j.payments || []).filter(p => p.kind !== "deposit" && p.kind !== "fee");
+  const feeLines = (j.payments || []).filter(p => p.kind === "fee");
   const depSum = deposits.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
   const paySum = others.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
-  const due = Math.round((total - depSum - paySum) * 100) / 100;
+  const feeSum = feeLines.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const unpaidFees = feeLines.filter(p => p.paid === false).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const due = Math.round((total + unpaidFees - depSum - paySum) * 100) / 100;
+  const cardPct = (typeof companyCardFeePct === "function") ? companyCardFeePct() : 3;
+  const cardFeeOnTotal = cardPct > 0 ? Math.round(total * cardPct) / 100 : 0;
+  const totalByCard = Math.round((total + cardFeeOnTotal) * 100) / 100;
 
   let status, statusCls;
   if (draft) { status = "Draft — not yet invoiced"; statusCls = "draft"; }
@@ -154,7 +178,7 @@ function invoiceModel(j, opts) {
   const ts = (j.timesheets || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const done = ts.filter(t => t.jobComplete).map(t => t.date).pop() || "";
   const num = docNum(j);
-  const invNumber = draft ? "Draft" : (j.invoiceNumber || ("INV-" + num));
+  const invNumber = draft ? "Draft" : (j.invoiceNumber || (((typeof shopInvoicePrefix === "function") ? shopInvoicePrefix() : "INV") + "-" + num));
   const invDate = draft || !j.invoicedAt ? invLocalToday() : invIsoToLocalDate(j.invoicedAt);
   const termsLabel = co.paymentTerms || "Due on receipt";
   const termsDays = parseInt(co.paymentTermsDays, 10);
@@ -168,9 +192,11 @@ function invoiceModel(j, opts) {
   return {
     j, stage, draft, cust, co, boat: invFindBoat(j), motor: invFindMotor(j),
     laborRows, partRows, serviceRows, laborTotal, laborHrs, partsSum, servicesSum,
-    subtotal, taxRate, tax, total, deposits, others, depSum, paySum, due,
+    subtotal, taxRate, tax, total, addons, deposits, others, depSum, paySum, feeSum, feeLines, due,
+    cardPct, cardFeeOnTotal, totalByCard,
     status, statusCls, ts, done, num, invNumber, invDate, termsLabel, dueDate, approval, techs,
-    soNumber: "Sales Order-" + num, quoteNumber: "Quote-" + num,
+    soNumber: ((typeof shopStagePrefix === "function") ? shopStagePrefix("Sales Order") : "SO") + "-" + num,
+    quoteNumber: ((typeof shopStagePrefix === "function") ? shopStagePrefix("Quote") : "QTE") + "-" + num,
     terms: (co.invoiceTerms != null && String(co.invoiceTerms).trim()) ? String(co.invoiceTerms) : INV_DEFAULT_TERMS,
     notes: j.invoiceNotes != null ? String(j.invoiceNotes) : ""
   };
@@ -198,7 +224,7 @@ function invCell(label, value, cls) {
 function renderPrintableInvoice(j, opts) {
   const m = invoiceModel(j, opts);
   const co = m.co, c = m.cust, b = m.boat, mo = m.motor;
-  const coAddr = invSplitAddress(co.address);
+  const coAddr = (typeof companyAddressLines === "function") ? companyAddressLines(co) : invSplitAddress(co.address);
   const custAddr = invSplitAddress(c.address);
   const contact = [co.phone ? "Phone " + esc(co.phone) : "", co.email ? esc(co.email) : "", co.website ? esc(co.website) : ""].filter(Boolean);
   const money0 = n => money(n);
@@ -314,7 +340,7 @@ function renderPrintableInvoice(j, opts) {
 
   // Payments ledger
   const allPays = (j.payments || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const kindName = k => k === "deposit" ? "Deposit" : k === "credit" ? "Credit" : "Payment";
+  const kindName = k => k === "deposit" ? "Deposit" : k === "credit" ? "Credit" : k === "fee" ? "Card fee" : "Payment";
   const ledger = `
   <section class="pinv-section pinv-ledger-wrap">
     <table class="pinv-table pinv-ledger">
@@ -324,7 +350,7 @@ function renderPrintableInvoice(j, opts) {
         <tr><th>Date</th><th>Type</th><th>Method</th><th>Note</th><th class="r">Amount</th></tr>
       </thead>
       <tbody>${allPays.length ? allPays.map(p => `
-        <tr>
+        <tr${p.kind === "fee" ? " data-testid=\"card-fee-line\"" : ""}>
           <td class="num">${esc(invDateOnly(p.date))}</td>
           <td><span class="pinv-kind ${esc(p.kind || "payment")}">${esc(kindName(p.kind))}</span></td>
           <td>${esc(p.method || "")}</td>
@@ -332,7 +358,10 @@ function renderPrintableInvoice(j, opts) {
           <td class="r num">${money0(p.amount)}</td>
         </tr>`).join("") : `<tr><td colspan="5" class="pinv-soft">No deposits or payments have been recorded on this invoice.</td></tr>`}
       </tbody>
-      ${allPays.length ? `<tfoot><tr><td colspan="4" class="r">Total received</td><td class="r num">${money0(m.depSum + m.paySum)}</td></tr></tfoot>` : ""}
+      ${allPays.length ? `<tfoot>
+        <tr><td colspan="4" class="r">Total received</td><td class="r num">${money0(m.depSum + m.paySum)}</td></tr>
+        ${m.feeSum ? `<tr><td colspan="4" class="r">Card fees collected</td><td class="r num">${money0(m.feeSum)}</td></tr>` : ""}
+      </tfoot>` : ""}
     </table>
   </section>`;
 
@@ -347,9 +376,12 @@ function renderPrintableInvoice(j, opts) {
       ${m.partRows.length ? `<div class="pinv-trow"><span>Parts <em class="pinv-soft">(${m.partRows.length} line${m.partRows.length === 1 ? "" : "s"})</em></span><span class="num">${money0(m.partsSum)}</span></div>` : ""}
       ${m.laborRows.length ? `<div class="pinv-trow"><span>Labor <em class="pinv-soft">(${invHours(m.laborRows.reduce((s, r) => s + r.hrs, 0))} hrs)</em></span><span class="num">${money0(m.laborTotal)}</span></div>` : ""}
       ${m.serviceRows.length ? `<div class="pinv-trow"><span>Services and shop charges</span><span class="num">${money0(m.servicesSum)}</span></div>` : ""}
-      <div class="pinv-trow pinv-rule"><span>Subtotal</span><span class="num">${money0(m.subtotal)}</span></div>
-      <div class="pinv-trow"><span>Sales tax <em class="pinv-soft">(none applied)</em></span><span class="num">${money0(m.tax)}</span></div>
+      ${m.addons && m.addons.suppliesOn ? `<div class="pinv-trow"><span>${esc(m.addons.suppliesLabel)}</span><span class="num">${money0(m.addons.supplies)}</span></div>` : ""}
+      ${m.addons && m.addons.envOn ? `<div class="pinv-trow"><span>${esc(m.addons.envLabel)}</span><span class="num">${money0(m.addons.environmental)}</span></div>` : ""}
+      <div class="pinv-trow pinv-rule"><span>Subtotal</span><span class="num">${money0(m.subtotal + ((m.addons && (m.addons.supplies + m.addons.environmental)) || 0))}</span></div>
+      <div class="pinv-trow"><span>${esc((m.addons && m.addons.taxLabel) || "Sales tax")} <em class="pinv-soft">${m.addons && m.addons.taxEnabled ? ((m.taxRate ? m.taxRate + "%" : "") + (m.addons.taxAppliesNote || "")) : "(none applied)"}</em></span><span class="num">${money0(m.tax)}</span></div>
       <div class="pinv-trow pinv-total"><span>Invoice total</span><span class="num">${money0(m.total)}</span></div>
+      ${m.cardPct > 0 ? `<div class="pinv-cardnote" data-testid="card-fee-note">Card payments add a ${esc(String(m.cardPct))}% fee: ${money0(m.cardFeeOnTotal)} <em>(total by card ${money0(m.totalByCard)})</em></div>` : ""}
       <div class="pinv-trow"><span>Less deposits</span><span class="num">${m.depSum ? "−" + money0(m.depSum) : money0(0)}</span></div>
       <div class="pinv-trow"><span>Less payments</span><span class="num">${m.paySum ? "−" + money0(m.paySum) : money0(0)}</span></div>
       <div class="pinv-due ${m.statusCls}"><span>${esc(dueLabel)}</span><strong class="num">${dueValue}</strong></div>
@@ -363,13 +395,14 @@ function renderPrintableInvoice(j, opts) {
     ${m.draft ? `<div class="pinv-watermark" aria-hidden="true">DRAFT</div>` : ""}
     <header class="pinv-head">
       <div class="pinv-brand">
-        ${invEmblem()}
+        ${co.logo ? `<img class="pinv-logo" src="${esc(co.logo)}" alt="">` : invEmblem()}
         <div class="pinv-co">
           <h1>${esc(co.businessName || "American Outboard Motors")}</h1>
           <p class="pinv-tag">Marine service and repair</p>
-          <p>${coAddr.map(esc).join("<br>")}</p>
+          ${coAddr.length ? `<p>${coAddr.map(esc).join("<br>")}</p>` : ""}
           ${contact.length ? `<p>${contact.join(" · ")}</p>` : ""}
           ${co.hours ? `<p>Hours: ${esc(co.hours)}</p>` : ""}
+          ${co.hoursNote ? `<p>${esc(co.hoursNote)}</p>` : ""}
         </div>
       </div>
       <div class="pinv-title">
@@ -432,6 +465,7 @@ function renderPrintableInvoice(j, opts) {
     <section class="pinv-box pinv-terms">
       <h3>Terms and conditions <em class="pinv-h3note">Standard wording — the shop can edit this</em></h3>
       <ol class="pinv-editable" data-edit="terms">${termsHtml}</ol>
+      ${(co.paymentMethods && co.paymentMethods.length) ? `<p class="pinv-paymethods">We accept ${esc(co.paymentMethods.join(", ").replace(/, ([^,]*)$/, " and $1"))}.</p>` : ""}
     </section>
 
     <section class="pinv-sign">
@@ -448,7 +482,7 @@ function renderPrintableInvoice(j, opts) {
         <div class="pinv-stubco">
           <h4>Payment remittance</h4>
           <p><strong>Checks payable to</strong><br>${esc(co.businessName || "American Outboard Motors")}</p>
-          <p><strong>Mail or bring to</strong><br>${coAddr.map(esc).join("<br>")}</p>
+          ${coAddr.length ? `<p><strong>Mail or bring to</strong><br>${coAddr.map(esc).join("<br>")}</p>` : ""}
         </div>
         <div class="pinv-stubmeta">
           ${invRow("Invoice #", esc(m.invNumber))}
@@ -461,15 +495,15 @@ function renderPrintableInvoice(j, opts) {
           <div class="pinv-stubdue ${m.statusCls}"><span>${esc(dueLabel)}</span><strong class="num">${dueValue}</strong></div>
           <div class="pinv-fill"><span>Amount enclosed</span><i>$</i></div>
           <div class="pinv-checks">
-            <span><b></b>Cash</span><span><b></b>Check #</span><span><b></b>Card</span><span><b></b>Other</span>
+            ${(co.paymentMethods || ["Cash", "Check", "Card", "Other"]).map(pm => `<span><b></b>${esc(pm)}${pm === "Check" ? " #" : ""}</span>`).join("")}
           </div>
         </div>
       </div>
     </section>
 
     <footer class="pinv-foot">
-      <span>${esc(co.businessName || "American Outboard Motors")} · ${esc(co.address || "")}</span>
-      <span>Thank you for your business.</span>
+      <span>${esc(co.businessName || "American Outboard Motors")}${co.address ? " · " + esc(co.address) : ""}</span>
+      <span>${esc(co.footer || "Thank you for your business.")}</span>
     </footer>
   </article>`;
 }
@@ -665,7 +699,7 @@ if (!document.body || document.body.dataset.view !== "print") {
           </div>
         </div>
         <div class="inv-doc-bar section">
-          <div><h2>Invoice ${esc(j.invoiceNumber || ("INV-" + docNum(j)))}</h2><p class="muted-copy">This is exactly what the customer gets. Print it or save it as a PDF from the print view.</p></div>
+          <div><h2>Invoice ${esc(j.invoiceNumber || (((typeof shopInvoicePrefix === "function") ? shopInvoicePrefix() : "INV") + "-" + docNum(j)))}</h2><p class="muted-copy">This is exactly what the customer gets. Print it or save it as a PDF from the print view.</p></div>
           <div class="doc-actions">${invPrintBtn(j.id)}</div>
         </div>
         <div class="inv-frame-wrap"><iframe class="inv-frame" title="Invoice ${esc(j.invoiceNumber || "")}" src="invoice.html?id=${encodeURIComponent(j.id)}&embed=1" onload="invSizeFrame(this)"></iframe></div>

@@ -271,7 +271,7 @@ function renderHome() {
   }).length;
   const unpriced = parts.filter(p => needsPrice(p)).length;
 
-  const techRows = TECHS.map(tech => {
+  const techRows = shopTechs(true).map(tech => {
     const next = techNextEvent(tech);
     let when = "";
     let what = next.label;
@@ -701,7 +701,7 @@ function renderShopChex() {
 
 /* ---------- Techs ---------- */
 function renderTech(selected) {
-  const tech = TECHS.includes(selected) ? selected : "";
+  const tech = shopTechs(true).includes(selected) ? selected : "";
   const links = loadTechLinks();
   const next = tech ? techNextEvent(tech) : null;
 
@@ -757,7 +757,7 @@ function renderTech(selected) {
 
   <div class="tech-tabs">
     <button type="button" class="${!tech ? "on" : ""}" onclick="show('tech')">All techs</button>
-    ${TECHS.map(t => `<button type="button" class="${tech === t ? "on" : ""}" onclick="show('tech','${esc(t)}')">${esc(t)}</button>`).join("")}
+    ${shopTechs(true).map(t => `<button type="button" class="${tech === t ? "on" : ""}" onclick="show('tech','${esc(t)}')">${esc(t)}</button>`).join("")}
   </div>
 
   ${nextBlock}
@@ -770,7 +770,7 @@ function renderTech(selected) {
           <select name="docId" required><option value="">Choose a record</option>${soOptions}</select>
         </label>
         <label>Assign to
-          <select name="tech">${TECHS.map(t => `<option ${tech === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+          <select name="tech">${shopTechsForSelect(tech).map(t => `<option ${tech === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
         </label>
         <button type="submit" class="primary-btn">Save assignment</button>
       </form>

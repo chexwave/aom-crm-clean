@@ -2278,3 +2278,6 @@ header {
 @media (max-width: 800px) {
   .est-pair { grid-template-columns: 1fr; }
 }
+
+.hist-item-fee { margin-left: 1rem; border-left: 3px solid var(--navy); padding-left: 0.55rem; background: rgba(60, 59, 110, 0.06); }
+.card-fee-hint { margin: 0.45rem 0 0; font-weight: 650; color: var(--navy); }

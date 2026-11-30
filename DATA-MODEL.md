@@ -35,7 +35,7 @@ parts[]    { qty, desc, price, sku, catalogId, orderStatus }  // none | needs-or
 assignedTo                      // technician: "AOM Shop", "Bill", "Dora", "Jeremy", or "Michael"
 schedule   { start, end, note } // date/time; this is what ShopChex will show
 approvals[] { who, when, how, note }
-payments[]  { id, date, amount, method, note, kind }  // kind: deposit | payment | credit
+payments[]  { id, date, amount, method, note, kind, cardFeeId, cardFeeAmount, parentPaymentId, paid }  // kind: deposit | payment | credit | fee
 depositOverride { reason, who, when, requiredAmount }
 timesheets[] { id, date, tech, hours, notes, needParts, extraLabor, jobComplete, source }
 mergedFrom[] { id, jobNumber, at, summary }
@@ -45,13 +45,13 @@ history[]  { at, event, detail, by }       // full audit log from first estimate
 jobComplete                     // true after timesheet Job Complete (or the manual stand-in)
 ```
 
-Display number is **`{Stage}-{NNNNN}`**, for example `Estimate-10001`, `Sales Order-10001`. The TimeChex punch ID is the food+animal+MMDD value in `punchId` (for example `pizzamonkey1022`), never the display number.
+Display number is **`{Prefix}-{NNNNN}`**, with abbreviated prefixes **EST**, **QTE**, **SO**, **INV**, and **ARC** (for example `EST-10001`, `SO-10001`). The stable job number stays `J-10001`. Older long names (`Estimate-10001`, `Sales Order-10001`, and so on) are kept in `numberAliases[]` so search still finds them. The TimeChex punch ID is the food+animal+MMDD value in `punchId` (for example `pizzamonkey1022`), never the display number.
 
 ## Money rules
 
-- **Labor value** uses shop rates: Tech $125/hr, Bench $100/hr, Sea Trial $150/hr. Lines default to the tech rate unless a rate is set.
+- **Labor value** uses shop rates from Company settings (defaults: Tech $125/hr, Bench $100/hr, Sea Trial $150/hr). Lines default to the tech rate unless a rate is set.
 - **Document total** before invoicing = quoted labor + services + parts (parts may still be $0, flagged “price needed”). After invoicing, labor uses **billed hours**, which the shop sets on the invoice review (default = quoted hours).
-- **Required deposit** (Quote → Sales Order) = total parts price if priced parts are on the quote; if no parts are listed, or parts are listed but still unpriced (total $0), the default is **1 hour of labor at the tech rate** ($125). A user may override, and must record who, when, and why.
+- **Required deposit** (Quote → Sales Order) = total parts price if priced parts are on the quote; if no parts are listed, or parts are listed but still unpriced (total $0), the default is **N hours of labor at the tech rate** (N and the rate come from Company settings; the starting values are 1 hour at $125). A user may override, and must record who, when, and why.
 - **Deposits and payments** are manual: date, amount, method, and an optional note. Deposits count toward the amount paid. **Before an invoice exists, a deposit shows as a credit on the customer.**
 - **Amount due** (once invoiced) = invoice total (using billed labor) − deposits − payments. If this is positive, the customer **balance is negative** (they owe that amount). When fully paid, the invoice is marked Paid and the customer balance is **$0 or a positive credit**.
 - There is **no bank feed**.
@@ -191,15 +191,7 @@ id, name, accountNumber, website, phone, email, rep, notes, active, markupPct
 
 Seeded names (contact fields left blank): **Mesco**, **Donovan Marine**, **boats.net**, **Amazon**, and **AOM Yard**. AOM Yard is for used and salvaged parts pulled from donor motors on the property. Used/salvaged lines default to AOM Yard. AOM Yard never appears in Needs ordering and does not require a part number. The other vendors are shops the team orders from. `markupPct` is an optional override of the shop default.
 
-**Suggested markup** lives in `aom_parts_settings`:
-
-```
-defaultMarkupPct     // shop standard is 25
-placeholder          // false — 25% is the shop standard, not a placeholder
-categoryMarkup       // optional map of category → percent
-```
-
-Entering a cost on a line suggests a price at that percent. The price is always editable. The line shows the margin and a gentle warning if it is priced at or below cost. A vendor or a category can override the 25% standard.
+**Suggested markup.** The shop standard (`defaultMarkupPct`, starting at 25) lives on the Company page in `aom_company`. `aom_parts_settings` still holds `categoryMarkup` (and a copy of the standard so older builds keep working). `placeholder` is false — 25% is the shop standard, not a placeholder. Entering a cost on a line suggests a price at that percent. The price is always editable. The line shows the margin and a gentle warning if it is priced at or below cost. A vendor or a category can override the 25% standard.
 
 **New old stock** stays in the regular catalog with `source: nos`. The catalog can be filtered by source. NOS items show a **Count not verified** marker until someone counts them (`countVerified: true`).
 
@@ -217,11 +209,33 @@ Clicking a sales-order event opens that record. ShopChex World will later read t
 
 ## Company profile
 
-Company contact info, a list of links, folder names, and file names are stored in `aom_company`. Known values today: business name **American Outboard Motors** and address **12611 Ocean Gateway, Cordova, MD 21625**. Phone, email, website, and hours stay blank until they are entered. There is no file upload yet — folders and files are a named list only.
+Shop-wide settings live in `aom_company` (version flag `aom_company_v` = 2). This is the one place other pages read for business info, hours, pricing defaults, document wording, numbering, payment methods, and the tech roster. Every change is appended to `history[]` (`id, at, event, detail, reason, by`). Entries are never deleted.
+
+```
+businessName, logo, website, taxId, notes
+street, city, state, zip, address          // address is the display line built from the parts
+phones[] / emails[]  { label, value, primary }
+phone, email                               // always mirror the main phone / email
+hoursByDay  { mon..sun: { open, close, closed } }
+hours, hoursNote                           // hours is a short summary for invoices
+defaultMarkupPct                           // shop standard, starting at 25
+laborRates  { tech, bench, sea }           // defaults 125 / 100 / 150
+depositRule, depositLaborHours             // parts-or-labor; hours default 1
+taxEnabled, taxRate, taxApplies, taxLabel  // on by default: 6% on parts only (not labor or services)
+cardFeeEnabled, cardFeePct                 // on by default: 3% fee on card payments only
+shopSuppliesFee / environmentalFee         { enabled, type: flat|pct, amount, label }  // both off by default
+paymentTerms, paymentTermsDays, invoiceTerms, invoiceFooter
+jobPrefix, invoicePrefix, stagePrefixes, nextJobNumber
+paymentMethods[]
+techs[]  { id, name, active, locked }      // locked is used for AOM Shop
+files[], folders[], links[], history[]
+```
+
+Known values today: business name **American Outboard Motors**, city **Cordova**, state **MD**. Street address, ZIP, phone, email, website, tax ID, and shop hours stay blank until they are entered — nothing is invented. A logo can be stored as a data URL. Older records that only had the previous default street line are treated as city and state only.
 
 ## Technicians and manuals
 
-Roster: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**. The Tech page assigns and schedules sales orders, looks up `timesheets[]`, and keeps an editable list of manuals and parts sites in `aom_tech_links`:
+The roster lives on the Company page in `aom_company.techs`. Seeded names, all active: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**. Inactive names are hidden from new assignment dropdowns but stay on past jobs. AOM Shop cannot be turned off. The Tech page still assigns and schedules sales orders, looks up `timesheets[]`, and keeps an editable list of manuals and parts sites in `aom_tech_links`:
 
 ```
 id, category, label, url
@@ -237,8 +251,9 @@ Official manufacturer home pages may be seeded when they have been checked. Cate
   - `invoiceNotes` — "Notes for the customer" typed in the print view (saved to that record only, with a history entry)
   - `boatId`, `motorIds` / `unitSnapshot` — the invoice prints the saved copy (or the live profile before a sales order). Twins and more print one row per motor (position, model, serial, hours)
   - `engineHours` (on the record) — shown only when present; per-motor hours come from `intakeHours` / the snapshot
-- Company profile (`aom_company`) fields the invoice reads: `businessName`, `address`, `phone`, `email`, `website`, `hours` (each hidden when blank), `invoiceTerms` (one term per line; blank = standard wording), `paymentTerms` (label, default "Due on receipt"), `paymentTermsDays` (sets the due date; default = invoice date).
-- Sales tax: no tax setting exists yet, so every invoice shows "Sales tax (none applied) $0.00" and totals match the CRM exactly.
+- Company profile (`aom_company`) fields the invoice reads: `businessName`, address parts / `address`, main `phone`, main `email`, `website`, hours summary, `hoursNote`, `logo`, `invoiceTerms` (one term per line; blank = standard wording), `invoiceFooter`, `paymentTerms` (label, default "Due on receipt"), `paymentTermsDays` (sets the due date; default = invoice date), and `paymentMethods` (printed on the invoice and used in payment menus). Each contact field is hidden when blank.
+- Sales tax is **6% on parts only** (not labor or services), on by default from Company settings. It is included in estimate, quote, sales order, and invoice totals, and in the printed invoice totals box ("Sales tax (6% on parts)").
+- Card payments add a **3% fee** on the amount paid (the percent is editable in Company settings). Cash and check have no fee. The printed invoice shows the total, then a line such as "Card payments add a 3% fee: $X (total by card $Y)". When a payment or deposit is recorded with method Card, a separate `kind: fee` line is stored for 3% of that chunk (`parentPaymentId`, `paid: true` because it is charged with the card). Principal payments and fees are tracked separately so the remaining invoice balance stays correct with partial payments.
 
 ### Round 2 additions (Nov 29, 2026)
 - **Kicker / trolling motors:** `motor.position` can be `Kicker` or `Trolling motor`. These are listed on their own and do NOT count toward Single/Twin/Triple (`mainMotorsOn`, `setupLabel` → e.g. "Twin + kicker"). New Estimate leaves them unchecked by default.

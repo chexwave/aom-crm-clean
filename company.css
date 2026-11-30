@@ -1,0 +1,86 @@
+/* ---------- Company settings (company.js) ---------- */
+#app:has(.co-page) { max-width: 1180px; }
+.co-page .job-head { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.co-page .job-head h2 { margin: 0.1rem 0 0.15rem; text-shadow: 0 1px 0 rgba(255,255,255,0.7); }
+.co-page .job-head .meta { font-size: 13px; font-weight: 600; color: var(--muted); max-width: 46rem; }
+
+.co-banner {
+  display: flex; gap: 0.7rem; align-items: flex-start;
+  background: #FFF8F0; border: 1px solid #E6C56A; border-left: 4px solid var(--red);
+  border-radius: 10px; padding: 0.65rem 0.85rem; margin: 0.7rem 0 0.85rem; color: var(--navy);
+  font-size: 13.5px; font-weight: 600;
+}
+.co-banner strong { font-weight: 800; }
+
+.co-logo-slot {
+  width: 108px; height: 108px; flex: 0 0 108px;
+  border: 2px dashed var(--line); border-radius: 14px; background: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  text-align: center; overflow: hidden; position: relative;
+}
+.co-logo-slot.has-logo { border-style: solid; border-color: var(--navy); }
+.co-logo-slot img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.co-logo-slot .co-logo-add { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); line-height: 1.3; padding: 0 0.4rem; }
+.co-logo-slot input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.co-logo-tools { display: flex; flex-direction: column; gap: 0.25rem; align-items: stretch; padding-top: 0.15rem; }
+
+.co-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0.85rem; align-items: start; }
+.co-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; align-items: start; }
+.co-span { grid-column: 1 / -1; }
+.co-page .section { margin-bottom: 0; }
+.co-page .section + .section, .co-page .co-grid + .section, .co-page .section + .co-grid { margin-top: 0.85rem; }
+.co-page .section h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+
+.co-missing { color: var(--muted); font-style: italic; font-weight: 600; }
+.co-flag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #7A4B00; background: #FFF1D6; border: 1px solid #E6C56A; border-radius: 999px; padding: 0.08rem 0.45rem; vertical-align: middle; }
+
+.co-hours { width: 100%; border-collapse: collapse; }
+.co-hours th, .co-hours td { padding: 0.4rem 0.45rem; text-align: left; border-bottom: 1px solid #E3E8F0; vertical-align: middle; font-size: 13.5px; }
+.co-hours th { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.co-hours td:first-child { font-weight: 800; color: var(--navy); width: 7.5rem; }
+.co-hours input[type=time] { width: 100%; max-width: 9rem; }
+.co-hours .co-closed-lab { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-weight: 700; font-size: 13px; }
+.co-hours .co-closed-lab input { width: auto; margin: 0; accent-color: var(--red); }
+.co-hours tr.is-closed td { background: #F7F9FC; color: var(--muted); }
+.co-hours tr.is-closed input[type=time] { opacity: 0.4; pointer-events: none; }
+
+.co-methods { display: flex; flex-wrap: wrap; gap: 0.4rem 0.85rem; margin: 0.2rem 0 0.5rem; }
+.co-methods label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-weight: 700; font-size: 13px; color: var(--navy); }
+.co-methods input { width: auto; margin: 0; accent-color: var(--navy); }
+
+.co-techs { width: 100%; }
+.co-techs td, .co-techs th { vertical-align: middle; }
+.co-badge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 999px; padding: 0.12rem 0.5rem; color: #fff; background: #0B6B3A; }
+.co-badge.off { background: #5A6A7C; }
+
+.co-reason { margin-top: 0.7rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }
+.co-reason input { font: inherit; font-size: 13.5px; border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.7rem; }
+.co-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.75rem; }
+
+.co-log { max-height: 520px; overflow: auto; scrollbar-width: thin; }
+.co-log .meta { font-weight: 600; }
+
+.co-num-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.65rem; }
+.co-fee-row { display: grid; grid-template-columns: auto minmax(0, 1.4fr) 7.5rem 7.5rem; gap: 0.45rem; align-items: end; }
+.co-fee-row .co-on { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-weight: 800; font-size: 13px; padding-bottom: 0.45rem; }
+.co-fee-row .co-on input { width: auto; margin: 0; accent-color: var(--red); }
+
+.co-page .admin-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.55rem; }
+.co-page .inline-add { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.co-page .inline-add input { flex: 1; min-width: 8rem; }
+.co-page .plain-list { margin: 0.3rem 0; padding-left: 1.1rem; }
+.co-page .plain-list li { margin: 0.2rem 0; }
+
+@media (max-width: 900px) {
+  .co-grid, .co-grid-3, .co-fee-row { grid-template-columns: 1fr; }
+  .co-logo-slot { width: 88px; height: 88px; flex-basis: 88px; }
+}
+
+/* Combined pricing + documents tab: one column per side so fields stay readable */
+.co-pricing-docs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.85rem; align-items: start; }
+.co-pricing-docs > div > .company-form .co-grid { grid-template-columns: 1fr; }
+.co-pricing-docs .co-num-grid { grid-template-columns: 1fr 1fr; }
+.co-pricing-docs .co-fee-row { grid-template-columns: auto minmax(0, 1fr) 7rem 6.5rem; }
+@media (max-width: 1100px) {
+  .co-pricing-docs { grid-template-columns: 1fr; }
+}

@@ -4,6 +4,144 @@ const TECHS = ["AOM Shop", "Bill", "Dora", "Jeremy", "Michael"];
 const APPROVAL_HOW = ["Phone", "In person", "Email", "Text", "Other"];
 const PAY_METHODS = ["Cash", "Check", "Card", "Transfer", "Other"];
 
+function shopRates() {
+  if (typeof companyRates === "function") return companyRates();
+  return (typeof RATES !== "undefined") ? RATES : { tech: 125, bench: 100, sea: 150 };
+}
+function shopTechs(includeInactive) {
+  if (typeof companyTechs === "function") return companyTechs(!!includeInactive);
+  return TECHS.slice();
+}
+function shopTechsForSelect(current) {
+  if (typeof companyTechsForSelect === "function") return companyTechsForSelect(current);
+  const list = shopTechs(false);
+  if (current && !list.includes(current)) list.push(current);
+  return list;
+}
+function shopPayMethods() {
+  if (typeof companyPayMethods === "function") return companyPayMethods();
+  return PAY_METHODS.slice();
+}
+function shopStagePrefix(stage) {
+  if (typeof companyStagePrefix === "function") return companyStagePrefix(stage);
+  return stage;
+}
+function shopInvoicePrefix() {
+  if (typeof companyInvoicePrefix === "function") return companyInvoicePrefix();
+  return "INV";
+}
+function companyCardFeePct() {
+  if (typeof companyData === "function") {
+    const c = companyData();
+    if (c.cardFeeEnabled === false) return 0;
+    const n = parseFloat(c.cardFeePct);
+    if (!isNaN(n) && n >= 0) return n;
+  }
+  return 3;
+}
+function isCardMethod(method) {
+  const m = String(method || "").trim().toLowerCase();
+  return m === "card" || m === "credit card" || m.indexOf("credit card") >= 0;
+}
+function isFeeLine(p) { return !!(p && p.kind === "fee"); }
+function cardFeeOn(amount) {
+  const a = parseFloat(amount) || 0;
+  if (a <= 0) return 0;
+  return Math.round(a * companyCardFeePct()) / 100;
+}
+function principalPayments(j) {
+  return (j.payments || []).filter(p => !isFeeLine(p));
+}
+function cardFeesOf(j) {
+  return (j.payments || []).filter(isFeeLine);
+}
+function cardFeesUnpaid(j) {
+  return cardFeesOf(j).filter(p => p.paid === false).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+}
+function applyCardFeeToPayment(j, rec) {
+  if (!j || !rec || !isCardMethod(rec.method) || isFeeLine(rec)) return null;
+  if (rec.cardFeeId && (j.payments || []).some(p => p.id === rec.cardFeeId)) return (j.payments || []).find(p => p.id === rec.cardFeeId);
+  const feeAmt = cardFeeOn(rec.amount);
+  if (feeAmt <= 0) return null;
+  const fee = {
+    id: (typeof uid === "function" ? uid() : ("fee-" + Date.now())),
+    date: rec.date,
+    amount: feeAmt,
+    method: rec.method,
+    kind: "fee",
+    paid: true,
+    parentPaymentId: rec.id,
+    note: companyCardFeePct() + "% card fee on " + money(rec.amount)
+  };
+  rec.cardFeeId = fee.id;
+  rec.cardFeeAmount = feeAmt;
+  j.payments = j.payments || [];
+  j.payments.push(fee);
+  return fee;
+}
+function LEGACY_STAGE_PREFIXES() {
+  return { Estimate: "Estimate", Quote: "Quote", "Sales Order": "Sales Order", Invoice: "Invoice", Archive: "Archive" };
+}
+function docNumberAliases(j) {
+  const num = docNum(j);
+  const list = new Set(Array.isArray(j.numberAliases) ? j.numberAliases : []);
+  const long = LEGACY_STAGE_PREFIXES();
+  Object.keys(long).forEach(st => list.add(long[st] + "-" + num));
+  list.add("Service Order-" + num);
+  if (j.jobNumber) list.add(j.jobNumber);
+  if (j.invoiceNumber) list.add(j.invoiceNumber);
+  list.add(displayJobNumber(j));
+  if (typeof shopStagePrefix === "function") {
+    STAGES.forEach(st => list.add(shopStagePrefix(st) + "-" + num));
+  }
+  return [...list].filter(Boolean);
+}
+function ensureNumberAliases(j) {
+  if (!j) return false;
+  const next = docNumberAliases(j);
+  const prev = Array.isArray(j.numberAliases) ? j.numberAliases : [];
+  const same = next.length === prev.length && next.every(a => prev.includes(a));
+  if (!same) { j.numberAliases = next; return true; }
+  return false;
+}
+function paymentsInDisplayOrder(list) {
+  const rows = (list || []).slice();
+  const fees = rows.filter(isFeeLine);
+  const principals = rows.filter(p => !isFeeLine(p));
+  const used = new Set();
+  const out = [];
+  principals.forEach(p => {
+    out.push(p);
+    const fee = fees.find(f => f.id === p.cardFeeId || f.parentPaymentId === p.id);
+    if (fee && !used.has(fee.id)) { out.push(fee); used.add(fee.id); }
+  });
+  fees.forEach(f => { if (!used.has(f.id)) out.push(f); });
+  return out;
+}
+function paymentHistoryLine(p) {
+  const fee = isFeeLine(p);
+  const kind = fee ? "card fee" : (p.kind || "payment");
+  return `<div class="hist-item${fee ? " hist-item-fee" : ""}"${fee ? " data-testid=\"card-fee-line\"" : ""}>${esc(fmtDate(p.date))} · ${esc(kind)} · ${money(p.amount)} · ${esc(p.method || "")}${p.note ? " · " + esc(p.note) : ""}</div>`;
+}
+function refreshCardFeeHint(form) {
+  if (!form) return;
+  let el = form.querySelector("[data-testid=card-fee-hint]");
+  if (!el) {
+    el = document.createElement("p");
+    el.className = "muted-copy card-fee-hint";
+    el.setAttribute("data-testid", "card-fee-hint");
+    const btn = form.querySelector("button[type=submit]");
+    form.insertBefore(el, btn || null);
+  }
+  const amount = parseFloat((form.querySelector("[name=amount]") || {}).value) || 0;
+  const method = (form.querySelector("[name=method]") || {}).value || "";
+  if (!isCardMethod(method) || companyCardFeePct() <= 0) { el.hidden = true; el.textContent = ""; return; }
+  el.hidden = false;
+  const fee = cardFeeOn(amount);
+  if (amount > 0 && fee > 0) el.textContent = "Card payments add a " + companyCardFeePct() + "% fee: " + money(fee) + " (charge " + money(Math.round((amount + fee) * 100) / 100) + "). Cash and check have no fee.";
+  else el.textContent = "Card payments add a " + companyCardFeePct() + "% fee. Cash and check have no fee.";
+}
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
 }
@@ -42,13 +180,13 @@ function displayPrefix(statusOrJob) {
   return "Estimate";
 }
 function displayJobNumber(j) {
-  return docStage(j) + "-" + docNum(j);
+  return shopStagePrefix(docStage(j)) + "-" + docNum(j);
 }
 function jobLabel(j) { return displayJobNumber(j); }
 
 function laborRate(l) {
   if (l && l.rate != null && l.rate !== "" && !isNaN(parseFloat(l.rate))) return parseFloat(l.rate);
-  return RATES.tech;
+  return shopRates().tech;
 }
 function quotedHours(l) { return parseFloat(l && l.hours) || 0; }
 function billedHoursOf(l) {
@@ -67,7 +205,14 @@ function partAmount(l) { return (parseFloat(l && l.qty) || 0) * (parseFloat(l &&
 function partsTotal(j) { return (j.parts || []).reduce((s, l) => s + partAmount(l), 0); }
 function laborTotalOf(j) { return (j.labor || []).reduce((s, l) => s + laborAmount(l, j), 0); }
 function serviceTotalOf(j) { return (j.services || []).reduce((s, l) => s + serviceAmount(l), 0); }
-function jobAmount(j) { return laborTotalOf(j) + serviceTotalOf(j) + partsTotal(j); }
+function jobSubtotal(j) { return laborTotalOf(j) + serviceTotalOf(j) + partsTotal(j); }
+function jobAmount(j) {
+  const base = jobSubtotal(j);
+  if (typeof companyDocumentAddons === "function") {
+    return Math.round((base + companyDocumentAddons(j, base).total) * 100) / 100;
+  }
+  return base;
+}
 function timesheetHours(j) { return (j.timesheets || []).reduce((s, t) => s + (parseFloat(t.hours) || 0), 0); }
 function isOrderPartsLine(l) { return (l && (l.desc || "").toLowerCase()) === "order parts"; }
 function partOrderStatus(p) {
@@ -90,31 +235,40 @@ function hasLaborOrService(j) {
   return (j.labor || []).some(l => (l.desc || "").toLowerCase() !== "order parts") || (j.services || []).length > 0;
 }
 
+function depositLaborHours() {
+  if (typeof companyData === "function") {
+    const n = parseFloat(companyData().depositLaborHours);
+    if (!isNaN(n) && n >= 0) return n;
+  }
+  return 1;
+}
 function requiredDeposit(j) {
   if (j.depositOverride && j.depositOverride.requiredAmount != null && j.depositOverride.requiredAmount !== "") {
     return Math.max(0, parseFloat(j.depositOverride.requiredAmount) || 0);
   }
   const p = partsTotal(j);
   if ((j.parts || []).length > 0 && p > 0) return p;
-  return RATES.tech;
+  return shopRates().tech * depositLaborHours();
 }
 function requiredDepositExplained(j) {
   if (j.depositOverride && j.depositOverride.requiredAmount != null && j.depositOverride.requiredAmount !== "") {
     return "Override: " + money(requiredDeposit(j)) + (j.depositOverride.reason ? " — " + j.depositOverride.reason : "");
   }
   const p = partsTotal(j);
+  const hrs = depositLaborHours();
+  const hrsLabel = hrs === 1 ? "1 hour" : (hrs + " hours");
   if ((j.parts || []).length > 0 && p > 0) return "Equal to the parts total (" + money(p) + ")";
-  if ((j.parts || []).length > 0 && p === 0) return "Parts are listed but still have no price, so the default is 1 hour of labor at the tech rate (" + money(RATES.tech) + ")";
-  return "No parts on this quote, so the default is 1 hour of labor at the tech rate (" + money(RATES.tech) + ")";
+  if ((j.parts || []).length > 0 && p === 0) return "Parts are listed but still have no price, so the default is " + hrsLabel + " of labor at the tech rate (" + money(shopRates().tech * hrs) + ")";
+  return "No parts on this quote, so the default is " + hrsLabel + " of labor at the tech rate (" + money(shopRates().tech * hrs) + ")";
 }
 function paymentsOf(j, kind) {
   return (j.payments || []).filter(p => !kind || p.kind === kind);
 }
 function moneyCollected(j) {
-  return (j.payments || []).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  return principalPayments(j).reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
 }
 function depositsCollected(j) { return paymentsOf(j, "deposit").reduce((s, p) => s + (parseFloat(p.amount) || 0), 0); }
-function amountDue(j) { return Math.round((jobAmount(j) - moneyCollected(j)) * 100) / 100; }
+function amountDue(j) { return Math.round((jobAmount(j) + cardFeesUnpaid(j) - moneyCollected(j)) * 100) / 100; }
 function depositSatisfied(j) { return depositsCollected(j) + 1e-9 >= requiredDeposit(j) || !!(j.depositOverride && j.depositOverride.reason); }
 
 function canBecomeQuote(j) {
@@ -192,9 +346,11 @@ function ensureDocShape(j) {
   j.history = j.history || [];
   j.mergedFrom = j.mergedFrom || [];
   j.workGroups = j.workGroups || [];
+  j.numberAliases = j.numberAliases || [];
   if (!j.schedule) j.schedule = { start: "", end: "", note: "" };
   if (!j.stage) j.stage = migrateLegacyStage(j);
   if (j.jobComplete == null) j.jobComplete = (j.timesheets || []).some(t => t.jobComplete);
+  ensureNumberAliases(j);
   return j;
 }
 
@@ -235,7 +391,7 @@ function migrateLegacyExtras(j) {
   }
   if ((s.includes("Waiting Payment") || s.includes("Picked Up") || s.includes("Archived")) && !j.invoicedAt) {
     j.invoicedAt = j.received || nowISO();
-    j.invoiceNumber = "INV-" + docNum(j);
+    j.invoiceNumber = j.invoiceNumber || (shopInvoicePrefix() + "-" + docNum(j));
   }
   if (s.includes("Archived") && !j.archivedAt) j.archivedAt = j.received || nowISO();
   if (!j.history.length) addHistory(j, "Migrated from earlier CRM", "Previous status: " + (s || "none"));
@@ -500,7 +656,8 @@ function submitDeposit(e, id) {
   if (!amount || amount <= 0) { flash("Enter the deposit amount received.", "warn"); return; }
   const rec = { id: uid(), date: f.get("date") || todayISO(), amount, method: f.get("method") || "Other", note: (f.get("note") || "").trim(), kind: "deposit" };
   j.payments.push(rec);
-  addHistory(j, "Deposit collected", money(amount) + " " + rec.method.toLowerCase() + (rec.note ? ". " + rec.note : "."));
+  const fee = applyCardFeeToPayment(j, rec);
+  addHistory(j, "Deposit collected", money(amount) + " " + rec.method.toLowerCase() + (rec.note ? ". " + rec.note : ".") + (fee ? " Card fee " + money(fee.amount) + " recorded." : ""));
   save();
   show("job", id);
 }
@@ -652,7 +809,7 @@ function createInvoiceFromReview(id, billedMap) {
   applyLaborBilling(j, billedMap || null);
   j.stage = "Invoice";
   j.invoicedAt = nowISO();
-  j.invoiceNumber = j.invoiceNumber || ("INV-" + docNum(j));
+  j.invoiceNumber = j.invoiceNumber || (shopInvoicePrefix() + "-" + docNum(j));
   const due = amountDue(j);
   addHistory(j, "Invoice created", j.invoiceNumber + ". Amount due after deposits and payments: " + money(Math.max(0, due)) + " (based on billed labor).");
   save();
@@ -675,7 +832,9 @@ function updateBillingPreview(id) {
     const hrs = input ? (parseFloat(input.value) || 0) : billedHoursOf(l);
     labor += hrs * laborRate(l);
   });
-  const total = labor + serviceTotalOf(j) + partsTotal(j);
+  const subtotal = labor + serviceTotalOf(j) + partsTotal(j);
+  const addons = (typeof companyDocumentAddons === "function") ? companyDocumentAddons(j, subtotal) : { total: 0 };
+  const total = Math.round((subtotal + (addons.total || 0)) * 100) / 100;
   const due = Math.round((total - moneyCollected(j)) * 100) / 100;
   const el = document.getElementById("billing-preview-total");
   if (el) el.innerHTML = "<strong>Invoice total " + money(total) + "</strong> · Deposits and payments " + money(moneyCollected(j)) + " · Amount that will be owed " + money(Math.max(0, due));
@@ -701,9 +860,10 @@ function submitPayment(e, id) {
   if (!amount || amount <= 0) { flash("Enter the payment amount received.", "warn"); return; }
   const rec = { id: uid(), date: f.get("date") || todayISO(), amount, method: f.get("method") || "Other", note: (f.get("note") || "").trim(), kind: f.get("kind") || "payment" };
   j.payments.push(rec);
+  const fee = rec.kind === "credit" ? null : applyCardFeeToPayment(j, rec);
   const due = amountDue(j);
   addHistory(j, rec.kind === "credit" ? "Credit recorded" : "Payment recorded",
-    money(amount) + " " + rec.method.toLowerCase() + (rec.note ? ". " + rec.note : "") + ". Remaining balance " + money(Math.max(0, due)) + (due < -0.005 ? " (credit " + money(-due) + ")" : "."));
+    money(amount) + " " + rec.method.toLowerCase() + (rec.note ? ". " + rec.note : "") + (fee ? " Card fee " + money(fee.amount) + " recorded." : "") + ". Remaining balance " + money(Math.max(0, due)) + (due < -0.005 ? " (credit " + money(-due) + ")" : "."));
   if (due <= 0.005 && docStage(j) === "Invoice") {
     addHistory(j, "Invoice paid", due < -0.005 ? "Paid with a credit of " + money(-due) + " remaining." : "Paid in full.");
     j.stage = "Archive";
@@ -766,7 +926,7 @@ addLine = function(jid, type) {
     flash("Lines on an invoice or archive are locked. Add work on the sales order before invoicing, or merge a new quote into an open sales order.", "warn");
     return;
   }
-  j[type].push(type === "labor" ? {hours:1, desc:"", rate: RATES.tech, source:"desk"} : type === "services" ? {qty:1, amount:0, desc:""} : {qty:1, desc:"", price:0});
+  j[type].push(type === "labor" ? {hours:1, desc:"", rate: shopRates().tech, source:"desk"} : type === "services" ? {qty:1, amount:0, desc:""} : {qty:1, desc:"", price:0});
   addHistory(j, "Line added", "Added a " + (type === "services" ? "service" : type === "labor" ? "labor" : "parts") + " line.");
   save();
   show("job", jid);
@@ -971,7 +1131,7 @@ function renderBoard() {
   });
 
   function card(j) {
-    const search = [j.customerName, j.boat, j.motor, docStage(j), subState(j), jobLabel(j), punchLabel(j), (j.workGroups || []).join(" ")].join(" ").toLowerCase();
+    const search = [j.customerName, j.boat, j.motor, docStage(j), subState(j), jobLabel(j), punchLabel(j), (j.workGroups || []).join(" "), (j.numberAliases || docNumberAliases(j)).join(" ")].join(" ").toLowerCase();
     return `<div class="job-row" data-search="${esc(search)}" onclick="show('job','${j.id}')">
       <div>
         <strong>${esc(j.boat || "No boat yet")}</strong> · ${esc(j.motor || "No motor yet")}
@@ -1104,13 +1264,13 @@ function renderJob(id) {
       <h2>Deposit</h2>
       <p class="muted-copy">${esc(requiredDepositExplained(j))}. Required now: <strong>${money(req)}</strong>. Collected: <strong>${money(depositsCollected(j))}</strong>.</p>
       ${j.depositOverride ? `<p class="muted-copy">Override recorded by ${esc(j.depositOverride.who)} on ${esc(fmtWhen(j.depositOverride.when))}.</p>` : ""}
-      ${paymentsOf(j, "deposit").map(p => `<div class="hist-item">${esc(fmtDate(p.date))} · ${money(p.amount)} · ${esc(p.method)}${p.note ? " · " + esc(p.note) : ""}</div>`).join("")}
+      ${paymentsOf(j, "deposit").map(paymentHistoryLine).join("")}
       ${stage === "Quote" ? `
       <form onsubmit="submitDeposit(event,'${j.id}')" data-testid="deposit-form">
         <div class="form-grid">
-          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
+          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required oninput="refreshCardFeeHint(this.form)"></div>
           <div><label>Date</label><input name="date" type="date" value="${todayISO()}"></div>
-          <div><label>Method</label><select name="method">${PAY_METHODS.map(h => `<option>${h}</option>`).join("")}</select></div>
+          <div><label>Method</label><select name="method" onchange="refreshCardFeeHint(this.form)">${shopPayMethods().map(h => `<option>${h}</option>`).join("")}</select></div>
           <div><label>Note</label><input name="note"></div>
         </div>
         <button class="btn" type="submit" style="margin-top:0.6rem">Record deposit</button>
@@ -1136,7 +1296,7 @@ function renderJob(id) {
         <div class="form-grid">
           <div><label>Assigned to</label>
             <input name="assignedTo" list="tech-list" value="${esc(j.assignedTo || "")}" placeholder="Technician, or AOM Shop">
-            <datalist id="tech-list">${TECHS.map(t => `<option value="${t}"></option>`).join("")}</datalist>
+            <datalist id="tech-list">${shopTechsForSelect(j.assignedTo).map(t => `<option value="${t}"></option>`).join("")}</datalist>
           </div>
           <div><label>Start</label><input name="start" type="datetime-local" value="${esc((j.schedule && j.schedule.start) || "")}"></div>
           <div><label>End</label><input name="end" type="datetime-local" value="${esc((j.schedule && j.schedule.end) || "")}"></div>
@@ -1180,12 +1340,12 @@ function renderJob(id) {
     <div class="section" id="payment-section">
       <h2>Payments</h2>
       <p class="muted-copy">The invoice total is ${money(jobAmount(j))}. Deposits and payments already recorded: ${money(moneyCollected(j))}. Amount owed: <strong>${money(Math.max(0, due))}</strong>${due < -0.005 ? " (credit " + money(-due) + ")" : ""}.</p>
-      ${(j.payments || []).map(p => `<div class="hist-item">${esc(fmtDate(p.date))} · ${esc(p.kind)} · ${money(p.amount)} · ${esc(p.method)}${p.note ? " · " + esc(p.note) : ""}</div>`).join("")}
+      <div data-testid="payment-history">${paymentsInDisplayOrder(j.payments).map(paymentHistoryLine).join("")}</div>
       <form onsubmit="submitPayment(event,'${j.id}')" data-testid="payment-form">
         <div class="form-grid">
-          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
+          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required oninput="refreshCardFeeHint(this.form)"></div>
           <div><label>Date</label><input name="date" type="date" value="${todayISO()}"></div>
-          <div><label>Method</label><select name="method">${PAY_METHODS.map(h => `<option>${h}</option>`).join("")}</select></div>
+          <div><label>Method</label><select name="method" onchange="refreshCardFeeHint(this.form)">${shopPayMethods().map(h => `<option>${h}</option>`).join("")}</select></div>
           <div><label>Type</label><select name="kind"><option value="payment">Payment</option><option value="credit">Credit</option></select></div>
           <div style="grid-column:1/-1"><label>Note</label><input name="note"></div>
         </div>
@@ -1375,7 +1535,7 @@ function reviewBody(j, heading, opts) {
     <h3 class="hub-subhead">Approvals</h3>
     ${(j.approvals || []).map(a => `<div class="hist-item">${esc(a.who)} · ${esc(a.how)} · ${esc(fmtWhen(a.when))} · ${esc(a.note || "")}</div>`).join("") || "<p class='muted-copy'>None recorded.</p>"}
     <h3 class="hub-subhead">Deposits and payments already received</h3>
-    ${(j.payments || []).map(p => `<div class="hist-item">${esc(fmtDate(p.date))} · ${esc(p.kind)} · ${money(p.amount)} · ${esc(p.method)} · ${esc(p.note || "")}</div>`).join("") || "<p class='muted-copy'>None yet.</p>"}
+    ${paymentsInDisplayOrder(j.payments).map(paymentHistoryLine).join("") || "<p class='muted-copy'>None yet.</p>"}
     <h3 class="hub-subhead">Timesheets</h3>
     ${(j.timesheets || []).map(t => `<div class="hist-item">${esc(fmtDate(t.date))} · ${esc(t.tech)} · ${t.hours} hrs · ${esc(t.notes || "")}${t.jobComplete ? " · Job Complete" : ""}</div>`).join("") || "<p class='muted-copy'>None.</p>"}
     ${(j.mergedFrom || []).length ? `<h3 class="hub-subhead">Merged work</h3>` + j.mergedFrom.map(m => `<div class="hist-item">${esc(m.summary)} · ${esc(fmtWhen(m.at))}</div>`).join("") : ""}
@@ -1415,7 +1575,7 @@ function invoiceInnerHtml(j) {
       </div>
       <div class="inv-meta">
         <em>Invoice</em>
-        <div>${esc(j.invoiceNumber || ("INV-" + docNum(j)))}</div>
+        <div>${esc(j.invoiceNumber || (shopInvoicePrefix() + "-" + docNum(j)))}</div>
         <div>${esc(fmtDate(j.invoicedAt || todayISO()))}</div>
       </div>
     </header>
@@ -1569,7 +1729,7 @@ function createQuote(e) {
   const labor = [];
   const hours = f.getAll("laborHours");
   const ldescs = f.getAll("laborDesc");
-  hours.forEach((h, i) => { if (h && ldescs[i]) labor.push({ hours: parseFloat(h) || 0, desc: ldescs[i], rate: RATES.tech, source: "desk" }); });
+  hours.forEach((h, i) => { if (h && ldescs[i]) labor.push({ hours: parseFloat(h) || 0, desc: ldescs[i], rate: shopRates().tech, source: "desk" }); });
   const services = [];
   const sq = f.getAll("serviceQty");
   const sd = f.getAll("serviceDesc");

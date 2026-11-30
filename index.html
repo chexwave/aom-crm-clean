@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>American Outboard Motors — CRM</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230B1F3A' width='32' height='32' rx='6'/%3E%3Cpath fill='%23C41E3A' d='M0 24h32v8H0z'/%3E%3Cpath fill='%23fff' d='M16 7.2l1.54 3.12 3.45.5-2.5 2.43.59 3.44L16 15.05l-3.08 1.64.59-3.44-2.5-2.43 3.45-.5z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=parts4">
-<link rel="stylesheet" href="invoice-app.css?v=parts4">
-<link rel="stylesheet" href="profiles.css?v=parts4">
-<link rel="stylesheet" href="inventory.css?v=parts4">
+  <link rel="stylesheet" href="styles.css?v=co2">
+<link rel="stylesheet" href="invoice-app.css?v=co2">
+<link rel="stylesheet" href="profiles.css?v=co2">
+<link rel="stylesheet" href="inventory.css?v=co2">
+<link rel="stylesheet" href="company.css?v=co2">
 </head>
 <body>
 <header>
@@ -107,13 +108,14 @@
   <button class="btn" style="display:block;width:100%;margin:0;background:#fff;color:#0B1F3A;border:none" onclick="show('newmotor');toggleAddMenu()">New Motor</button>
 </div>
 
-<script src="app.js?v=parts4"></script>
-<script src="pipeline.js?v=parts4"></script>
-<script src="work.js?v=parts4"></script>
-<script src="hub.js?v=parts4"></script>
-<script src="invoice.js?v=parts4"></script>
-<script src="profiles.js?v=parts4"></script>
-<script src="inventory.js?v=parts4"></script>
+<script src="app.js?v=co2"></script>
+<script src="pipeline.js?v=co2"></script>
+<script src="work.js?v=co2"></script>
+<script src="hub.js?v=co2"></script>
+<script src="invoice.js?v=co2"></script>
+<script src="profiles.js?v=co2"></script>
+<script src="inventory.js?v=co2"></script>
+<script src="company.js?v=co2"></script>
 <script>
 function toggleCategory(id) {
   const el = document.getElementById('cat-' + id);
@@ -128,6 +130,11 @@ function handleGlobalSearch(q) {
   if (cust) { show('customer', cust.id); return; }
   const part = (typeof parts !== 'undefined') && parts.find(p => (p.productName || p.sku || p.description || '').toLowerCase().includes(lower));
   if (part) { show('part', part.id); return; }
+  const job = (typeof jobs !== 'undefined') && jobs.find(j => {
+    const hay = [j.jobNumber, j.invoiceNumber, typeof jobLabel === 'function' ? jobLabel(j) : '', (j.numberAliases || []).join(' '), j.customerName, j.punchId].join(' ').toLowerCase();
+    return hay.includes(lower);
+  });
+  if (job) { if (typeof openWorkDoc === 'function') openWorkDoc(job.id); else show('job', job.id); return; }
   show('customers');
 }
 

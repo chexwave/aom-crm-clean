@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invoice — American Outboard Motors</title>
-<link rel="stylesheet" href="invoice.css?v=inv1">
+<link rel="stylesheet" href="invoice.css?v=co2">
 <style>
   @page {
     size: Letter;
     margin: 0.4in 0.5in 0.5in;
-    @bottom-left { content: "American Outboard Motors · 12611 Ocean Gateway, Cordova, MD 21625"; font-family: "Plus Jakarta Sans", Arial, sans-serif; font-size: 7pt; color: #5D6273; }
+    @bottom-left { content: "American Outboard Motors · Cordova, MD"; font-family: "Plus Jakarta Sans", Arial, sans-serif; font-size: 7pt; color: #5D6273; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Barlow Condensed", Arial, sans-serif; font-weight: 700; font-size: 8.5pt; letter-spacing: 0.08em; color: #3C3B6E; }
     @top-left { font-family: "Barlow Condensed", Arial, sans-serif; font-weight: 700; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: #3C3B6E; }
   }
@@ -71,13 +71,14 @@
 <p class="pinv-hint">Letter size. To make a PDF, choose <strong>Save as PDF</strong> as the printer. Turn on <strong>Background graphics</strong> and turn off <strong>Headers and footers</strong> for the cleanest copy.</p>
 <div id="pinv-root"></div>
 <main id="app" hidden></main>
-<script src="app.js?v=parts4"></script>
-<script src="pipeline.js?v=parts4"></script>
-<script src="work.js?v=parts4"></script>
-<script src="hub.js?v=parts4"></script>
-<script src="invoice.js?v=parts4"></script>
-<script src="profiles.js?v=parts4"></script>
-<script src="inventory.js?v=parts4"></script>
+<script src="app.js?v=co2"></script>
+<script src="pipeline.js?v=co2"></script>
+<script src="work.js?v=co2"></script>
+<script src="hub.js?v=co2"></script>
+<script src="invoice.js?v=co2"></script>
+<script src="profiles.js?v=co2"></script>
+<script src="inventory.js?v=co2"></script>
+<script src="company.js?v=co2"></script>
 <script>
   (function fitSheet() {
     const set = () => {

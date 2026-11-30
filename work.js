@@ -107,7 +107,9 @@ function renderBoard() {
     const search = [
       j.customerName, j.boat, j.motor, j.year, j.sn, stage, sub, jobLabel(j),
       punchLabel(j), j.assignedTo, (j.workGroups || []).join(" "),
-      flag ? "parts need ordering" : "", j.note || ""
+      flag ? "parts need ordering" : "", j.note || "",
+      (j.numberAliases || (typeof docNumberAliases === "function" ? docNumberAliases(j) : [])).join(" "),
+      j.jobNumber || "", j.invoiceNumber || ""
     ].join(" ").toLowerCase();
     const dueOrTotal = stage === "Invoice"
       ? money(Math.max(0, amountDue(j))) + " owed"
@@ -366,13 +368,13 @@ function renderJob(id) {
       <h2>Deposits</h2>
       ${stage === "Quote" ? `<p class="muted-copy">${esc(requiredDepositExplained(j))}. Required now: <strong>${money(req)}</strong>. Collected: <strong>${money(depositsCollected(j))}</strong>. Before an invoice exists, a deposit shows as a credit on the customer.</p>` : `<p class="muted-copy">Deposits already collected: <strong>${money(depositsCollected(j))}</strong>. These will be subtracted when the invoice is created.</p>`}
       ${j.depositOverride ? `<p class="muted-copy">Override recorded by ${esc(j.depositOverride.who)} on ${esc(fmtWhen(j.depositOverride.when))}.</p>` : ""}
-      ${paymentsOf(j, "deposit").map(p => `<div class="hist-item">${esc(fmtDate(p.date))} · ${money(p.amount)} · ${esc(p.method)}${p.note ? " · " + esc(p.note) : ""}</div>`).join("") || (stage !== "Quote" ? "<p class='muted-copy'>No deposits recorded.</p>" : "")}
+      ${paymentsInDisplayOrder((j.payments || []).filter(p => p.kind === 'deposit' || (p.kind === 'fee' && (j.payments || []).some(x => x.id === p.parentPaymentId && x.kind === 'deposit')))).map(paymentHistoryLine).join("") || (stage !== "Quote" ? "<p class='muted-copy'>No deposits recorded.</p>" : "")}
       ${stage === "Quote" ? `
       <form onsubmit="submitDeposit(event,'${j.id}')" data-testid="deposit-form">
         <div class="form-grid">
-          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
+          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required oninput="refreshCardFeeHint(this.form)"></div>
           <div><label>Date</label><input name="date" type="date" value="${todayISO()}"></div>
-          <div><label>Method</label><select name="method">${PAY_METHODS.map(h => `<option>${h}</option>`).join("")}</select></div>
+          <div><label>Method</label><select name="method" onchange="refreshCardFeeHint(this.form)">${shopPayMethods().map(h => `<option>${h}</option>`).join("")}</select></div>
           <div><label>Note</label><input name="note"></div>
         </div>
         <button class="btn" type="submit" style="margin-top:0.6rem">Record deposit</button>
@@ -398,7 +400,7 @@ function renderJob(id) {
         <div class="form-grid">
           <div><label>Assigned to</label>
             <input name="assignedTo" list="tech-list" value="${esc(j.assignedTo || "")}" placeholder="Technician, or AOM Shop">
-            <datalist id="tech-list">${TECHS.map(t => `<option value="${t}"></option>`).join("")}</datalist>
+            <datalist id="tech-list">${shopTechsForSelect(j.assignedTo).map(t => `<option value="${t}"></option>`).join("")}</datalist>
           </div>
           <div><label>Start</label><input name="start" type="datetime-local" value="${esc((j.schedule && j.schedule.start) || "")}"></div>
           <div><label>End</label><input name="end" type="datetime-local" value="${esc((j.schedule && j.schedule.end) || "")}"></div>
@@ -443,12 +445,12 @@ function renderJob(id) {
     <div class="section" id="payment-section">
       <h2>Deposits and payments</h2>
       <p class="muted-copy">The invoice total is ${money(jobAmount(j))}. Deposits and payments already recorded: ${money(moneyCollected(j))}. Amount owed: <strong>${money(Math.max(0, due))}</strong>${due < -0.005 ? " (credit " + money(-due) + ")" : ""}.</p>
-      ${(j.payments || []).map(p => `<div class="hist-item">${esc(fmtDate(p.date))} · ${esc(p.kind)} · ${money(p.amount)} · ${esc(p.method)}${p.note ? " · " + esc(p.note) : ""}</div>`).join("")}
+      <div data-testid="payment-history">${paymentsInDisplayOrder(j.payments).map(paymentHistoryLine).join("")}</div>
       <form onsubmit="submitPayment(event,'${j.id}')" data-testid="payment-form">
         <div class="form-grid">
-          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
+          <div><label>Amount received *</label><input name="amount" type="number" step="0.01" min="0.01" required oninput="refreshCardFeeHint(this.form)"></div>
           <div><label>Date</label><input name="date" type="date" value="${todayISO()}"></div>
-          <div><label>Method</label><select name="method">${PAY_METHODS.map(h => `<option>${h}</option>`).join("")}</select></div>
+          <div><label>Method</label><select name="method" onchange="refreshCardFeeHint(this.form)">${shopPayMethods().map(h => `<option>${h}</option>`).join("")}</select></div>
           <div><label>Type</label><select name="kind"><option value="payment">Payment</option><option value="credit">Credit</option></select></div>
           <div style="grid-column:1/-1"><label>Note</label><input name="note"></div>
         </div>
@@ -457,7 +459,7 @@ function renderJob(id) {
     </div>` : (stage === "Archive" && (j.payments || []).length ? `
     <div class="section" id="payment-section">
       <h2>Deposits and payments</h2>
-      ${(j.payments || []).map(p => `<div class="hist-item">${esc(fmtDate(p.date))} · ${esc(p.kind)} · ${money(p.amount)} · ${esc(p.method)}${p.note ? " · " + esc(p.note) : ""}</div>`).join("")}
+      <div data-testid="payment-history">${paymentsInDisplayOrder(j.payments).map(paymentHistoryLine).join("")}</div>
     </div>` : "");
 
   const historyBlock = `

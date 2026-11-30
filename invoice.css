@@ -295,3 +295,15 @@ body.pinv-editing .pinv-editable { background: #FFFBEA; box-shadow: 0 0 0 1.5pt 
 
 .pinv-title { position: relative; }
 .pinv-title .pinv-stamp { top: 0.06in; right: calc(100% + 0.28in); transform: rotate(-9deg); }
+
+.pinv-logo { width: 0.92in; height: 0.92in; object-fit: contain; border-radius: 10pt; border: 1.5pt solid #3C3B6E; background: #fff; flex: 0 0 auto; }
+.pinv-paymethods { margin: 6pt 0 0; font-size: 8pt; color: #3a3f50; font-weight: 650; }
+
+.pinv-cardnote {
+  margin: 4pt 0 7pt; padding: 5pt 7pt;
+  background: #F4F6FB; border-left: 3pt solid #B22234; border-radius: 3pt;
+  font-size: 8pt; font-weight: 700; color: #1B1E2B; line-height: 1.35;
+}
+.pinv-cardnote em { font-style: normal; font-weight: 650; color: #3C3B6E; }
+.pinv-kind.fee { background: #3C3B6E; color: #fff; }
+.pinv-ledger tr[data-testid="card-fee-line"] td { background: #F7F8FC; }

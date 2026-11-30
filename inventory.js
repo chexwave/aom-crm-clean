@@ -1519,11 +1519,7 @@ function renderVendorsTab() {
   const markupCard = `
     <section class="inv-markup" data-testid="markup-settings">
       <h3>Suggested markup</h3>
-      <p class="muted-copy">The shop standard is <strong>${esc(String(settings.defaultMarkupPct || DEFAULT_MARKUP_PCT))}%</strong>. Entering a cost suggests a price at this percent. You can always change the price. A vendor or a category can use a different percent.</p>
-      <form class="inv-markup-row" onsubmit="saveShopMarkup(event)">
-        <label>Shop default % <input name="defaultMarkupPct" type="number" min="0" step="1" value="${esc(String(settings.defaultMarkupPct || DEFAULT_MARKUP_PCT))}" required></label>
-        <button class="btn" type="submit">Save markup</button>
-      </form>
+      <p class="muted-copy">The shop standard is <strong>${esc(String((typeof shopMarkupPct === "function" ? shopMarkupPct() : settings.defaultMarkupPct) || DEFAULT_MARKUP_PCT))}%</strong>. Entering a cost suggests a price at this percent. You can always change the price. Change the standard on the <a href="#" onclick="setCoTab('pricing');return false">Company page</a>. A vendor or a category can still use a different percent here.</p>
       <form class="inv-markup-row" onsubmit="saveCategoryMarkup(event)" style="margin-top:0.45rem">
         <label>Category override
           <select name="category" style="width:11rem">${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>
