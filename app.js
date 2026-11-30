@@ -1,5 +1,5 @@
 const RATES = { tech: 125, bench: 100, sea: 150 };
-const STATUSES = ["Estimate", "Quote", "Service Order", "Invoice", "Archive"];
+const STATUSES = ["Needs Approval", "Needs Parts", "Needs Scheduled", "Active", "Needs Invoiced", "Done, Waiting Payment", "Done, Needs Picked Up", "Done, Archived"];
 const WORK_GROUPS = ["Winterize", "Repair", "Service", "Sea Trial", "Clean", "Install", "Diagnose", "Oil Change"];
 
 const FOODS = ["nacho","pizza","taco","burger","sushi","waffle","donut","pretzel","bagel","chili","noodle","ramen","burrito","queso","pickle","olive","bacon","cheese","muffin","pancake"];
@@ -321,38 +321,6 @@ function seedExamples() {
   ];
   save();
 
-  // Merge master catalog into existing parts (by sku or brand+productName)
-  const master = [
-    { id: "p1", brand: "LiquiMoly", category: "Motor Oil", productName: "10W-40", qtySize: "1.06 Qt (1 L)", sku: "LOM 20506", upc: "4100420205064", description: "Marine 4 Stroke Motor Oil SAE 10W-40", price: 13.99, qtyOnHand: 0 },
-    { id: "p2", brand: "Yamaha", category: "Filter", productName: "Fuel Filter", qtySize: "1", sku: "18-7844", upc: "", description: "Fuel filter (Sierra)", price: 0, qtyOnHand: 0 },
-    { id: "p3", brand: "Generic", category: "Gear Oil", productName: "80W-90", qtySize: "1 qt", sku: "", upc: "", description: "Gear Oil 80w-90", price: 0, qtyOnHand: 0 },
-    { id: "p4", brand: "Generic", category: "Motor Oil", productName: "10W-40", qtySize: "1 qt", sku: "", upc: "", description: "Motor Oil 10w-40", price: 0, qtyOnHand: 0 },
-    { id: "p5", brand: "Sta-Bil", category: "Additive", productName: "Stabil", qtySize: "10 oz", sku: "", upc: "", description: "Fuel Stabilizer", price: 0, qtyOnHand: 0 },
-    { id: "p6", brand: "Mercruiser", category: "Trim", productName: "Trim Hose", qtySize: "1", sku: "182116", upc: "", description: "Trim Hose", price: 0, qtyOnHand: 0 },
-    { id: "p7", brand: "Mercruiser", category: "Anode", productName: "Zinc Kit", qtySize: "Alpha-One Gen II", sku: "", upc: "", description: "Alpha-One Gen II Zinc Kit", price: 0, qtyOnHand: 0 },
-    { id: "p8", brand: "Generic", category: "Impeller", productName: "Water Pump Kit", qtySize: "1", sku: "", upc: "", description: "Water pump kit", price: 0, qtyOnHand: 0 },
-    { id: "p9", brand: "LiquiMoly", category: "Motor Oil", productName: "10W-30", qtySize: "1.06 Qt (1 L)", sku: "LOM 20520", upc: "4100420205200", description: "Marine 4 Stroke Motor Oil SAE 10W-30", price: 14.99, qtyOnHand: 0 },
-    { id: "p10", brand: "Quicksilver", category: "Motor Oil", productName: "25W-40", qtySize: "1 qt", sku: "", upc: "", description: "Premium Plus 25W-40", price: 0, qtyOnHand: 0 },
-    { id: "p11", brand: "Sierra", category: "Filter", productName: "Oil Filter", qtySize: "1", sku: "18-7902", upc: "", description: "Oil filter (Yamaha/Merc common)", price: 0, qtyOnHand: 0 },
-    { id: "p12", brand: "Sierra", category: "Filter", productName: "Fuel Filter", qtySize: "1", sku: "18-79809", upc: "808282277413", description: "27 micron fuel filter Yamaha F150+", price: 0, qtyOnHand: 0 },
-    { id: "p13", brand: "NGK", category: "Electrical", productName: "Spark Plug", qtySize: "DCPR6E", sku: "", upc: "", description: "Common outboard plug", price: 0, qtyOnHand: 0 },
-    { id: "p14", brand: "Generic", category: "Anode", productName: "Zinc Anode", qtySize: "1", sku: "", upc: "", description: "Sacrificial zinc", price: 0, qtyOnHand: 0 },
-    { id: "p15", brand: "Sea Foam", category: "Additive", productName: "Motor Treatment", qtySize: "16 oz", sku: "", upc: "", description: "Fuel system cleaner", price: 0, qtyOnHand: 0 },
-    { id: "p16", brand: "Sierra", category: "Impeller", productName: "Water Pump Impeller", qtySize: "Yamaha common", sku: "18-3071", upc: "", description: "Impeller for Yamaha V4/V6", price: 0, qtyOnHand: 0 },
-    { id: "p17", brand: "LiquiMoly", category: "Gear Oil", productName: "85W-90", qtySize: "1.06 Qt (1 L)", sku: "LOM 20536", upc: "", description: "Marine High Performance Gear Oil SAE 85W-90", price: 19.99, qtyOnHand: 0 },
-    { id: "p18", brand: "LiquiMoly", category: "Gear Oil", productName: "75W-90", qtySize: "1.06 Qt (1 L)", sku: "LOM 20538", upc: "", description: "Marine Fully Synthetic Gear Oil GL4/GL5 SAE 75W-90", price: 32.97, qtyOnHand: 0 },
-    { id: "p19", brand: "LiquiMoly", category: "Motor Oil", productName: "25W-40", qtySize: "1.06 Qt (1 L)", sku: "LOM 20546", upc: "", description: "Marine 4 Stroke Motor Oil SAE 25W-40 Synthetic Blend", price: 15.49, qtyOnHand: 0 },
-    { id: "p20", brand: "LiquiMoly", category: "Motor Oil", productName: "PWC 10W-40", qtySize: "1.06 Qt (1 L)", sku: "LOM 20528", upc: "", description: "Marine PWC Oil SAE 10W-40", price: 15.99, qtyOnHand: 0 }
-  ];
-  master.forEach(m => {
-    const existing = parts.find(p => p.sku && p.sku === m.sku);
-    if (!existing) {
-      parts.push(m);
-    } else if (!existing.price || existing.price === 0) {
-      Object.assign(existing, m);
-    }
-  });
-  save();
   }
 }
 
@@ -390,6 +358,7 @@ function mergeCatalog() {
     }
   });
   if (added) save();
+  dedupeParts();
 }
 
 function resetSeed() {
@@ -419,6 +388,7 @@ if (boats.length === 0 || motors.length === 0) {
 }
 
 try { mergeCatalog(); } catch(e) { console.warn("mergeCatalog skipped", e); }
+try { dedupeParts(); } catch(e) { console.warn("dedupeParts skipped", e); }
 
 function setActiveNav(view) {
   ["home","company","board","archive","customers","parts"].forEach(v => {
@@ -457,7 +427,53 @@ function show(view, id) {
 }
 
 function punchLabel(j) {
-  return displayJobNumber(j) || j.punchId || j.id.slice(-6);
+  return j.punchId || j.id.slice(-6);
+}
+
+function statusSelected(jobStatus, option) {
+  const s = jobStatus || "";
+  if (s === option) return true;
+  if (option === "Active" && s.startsWith("Active") && !STATUSES.includes(s)) return true;
+  return false;
+}
+
+function needsPrice(item) {
+  return !parseFloat(item && item.price);
+}
+
+function partKey(p) {
+  const sku = (p.sku || "").trim().toLowerCase();
+  if (sku) return "sku:" + sku;
+  return "n:" + [(p.brand || ""), (p.productName || ""), (p.qtySize || "")].map(x => x.trim().toLowerCase()).join("|");
+}
+
+function dedupeParts() {
+  const seen = new Map();
+  const out = [];
+  parts.forEach(p => {
+    const key = partKey(p);
+    if (!seen.has(key)) {
+      seen.set(key, p);
+      out.push(p);
+    } else {
+      const keep = seen.get(key);
+      if ((!keep.sku && p.sku) || ((!keep.price || keep.price == 0) && p.price)) {
+        Object.assign(keep, {
+          sku: keep.sku || p.sku,
+          upc: keep.upc || p.upc,
+          price: keep.price || p.price,
+          description: keep.description || p.description,
+          qtySize: keep.qtySize || p.qtySize,
+          category: keep.category || p.category
+        });
+      }
+    }
+  });
+  if (out.length !== parts.length) {
+    parts = out;
+    save();
+  }
+  return parts;
 }
 
 function jobLabel(j) {
@@ -465,118 +481,238 @@ function jobLabel(j) {
 }
 
 
+
+function jobAmount(j) {
+  const laborTotal = (j.labor || []).reduce((s, l) => s + (parseFloat(l.hours) || 0) * RATES.tech, 0);
+  const serviceTotal = (j.services || []).reduce((s, l) => s + (parseFloat(l.qty) || 1) * (parseFloat(l.amount) || 0), 0);
+  const partsTotal = (j.parts || []).reduce((s, l) => s + (parseFloat(l.qty) || 0) * (parseFloat(l.price) || 0), 0);
+  return laborTotal + serviceTotal + partsTotal;
+}
+
+function jobLaborHours(j) {
+  return (j.labor || []).reduce((s, l) => s + (parseFloat(l.hours) || 0), 0);
+}
+
+function money(n) {
+  return "$" + (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function canonicalStatus(status) {
+  const s = status || "Needs Approval";
+  if (STATUSES.includes(s)) return s;
+  if (s.startsWith("Active")) return "Active";
+  const hit = STATUSES.find(opt => s.includes(opt));
+  return hit || s;
+}
+
+function daysSince(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d)) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((today - d) / 86400000);
+}
+
+function statusColor(status) {
+  status = status || "";
+  if (status.includes("Needs Approval") || status.includes("Active")) return "#C41E3A";
+  if (status.includes("Needs Parts")) return "#B8860B";
+  if (status.includes("Needs Scheduled")) return "#1A56A0";
+  return "#0B1F3A";
+}
+
+function openPipeline(status) {
+  show("board");
+  setTimeout(() => { if (typeof filterByStatusChip === "function") filterByStatusChip(status || ""); }, 0);
+}
+
+function hubComing(name) {
+  if (name === "TimeChex") {
+    alert("TimeChex will connect here. The CRM is the shop hub — timesheet hours will roll up to jobs and this command center.");
+  } else if (name === "ShopChex") {
+    alert("ShopChex will connect here. The 4D calendar will show these jobs on the shop yard.");
+  } else {
+    alert(name + " will connect here.");
+  }
+}
+
+const PIPELINE = [
+  { key: "Needs Approval", label: "Approval", hint: "Estimates waiting", tone: "danger" },
+  { key: "Needs Parts", label: "Parts", hint: "Held for parts", tone: "gold" },
+  { key: "Needs Scheduled", label: "To Schedule", hint: "Ready to book", tone: "blue" },
+  { key: "Active", label: "Active", hint: "On the floor", tone: "danger" },
+  { key: "Needs Invoiced", label: "To Invoice", hint: "Work finished", tone: "navy" },
+  { key: "Done, Waiting Payment", label: "Awaiting Pay", hint: "Invoice out", tone: "navy" }
+];
+
 function renderHome() {
-  const openJobs = jobs.filter(j => !(j.status || "").startsWith("Done, Archived"));
-  const needsApproval = openJobs.filter(j => (j.status || "").includes("Needs Approval")).length;
-  const needsParts = openJobs.filter(j => (j.status || "").includes("Needs Parts")).length;
-  const needsScheduled = openJobs.filter(j => (j.status || "").includes("Needs Scheduled")).length;
-  const active = openJobs.filter(j => (j.status || "").includes("Active")).length;
-  // Group open jobs by customer for homepage stacks
-  const homeGroups = new Map();
+  const openJobs = jobs.filter(j => canonicalStatus(j.status) !== "Done, Archived" && !(j.status || "").startsWith("Done, Archived"));
+  const invoiceJobs = openJobs.filter(j => {
+    const s = canonicalStatus(j.status);
+    return s === "Needs Invoiced" || s === "Done, Waiting Payment";
+  });
+  const pipelineValue = openJobs.reduce((s, j) => s + jobAmount(j), 0);
+  const invoiceValue = invoiceJobs.reduce((s, j) => s + jobAmount(j), 0);
+  const laborHours = openJobs.reduce((s, j) => s + jobLaborHours(j), 0);
+  const pricedParts = parts.filter(p => !needsPrice(p)).length;
+  const unpricedParts = parts.filter(needsPrice).length;
+  const unpricedJobLines = openJobs.reduce((s, j) => s + (j.parts || []).filter(needsPrice).length, 0);
+
+  const attention = [];
   openJobs.forEach(j => {
-    const key = (j.customerName || j.customerId || "unknown").toString().trim().toLowerCase();
-    if (!homeGroups.has(key)) homeGroups.set(key, []);
-    homeGroups.get(key).push(j);
+    const s = canonicalStatus(j.status);
+    if (s === "Needs Approval") attention.push({ j, why: "Waiting on approval", tone: "danger" });
+    else if (s === "Needs Parts") attention.push({ j, why: "Waiting on parts", tone: "gold" });
+    else if (s === "Done, Waiting Payment") {
+      const days = daysSince(j.received);
+      const overdue = days != null && days >= 14;
+      attention.push({
+        j,
+        why: overdue
+          ? `Payment overdue · ${days} days since received`
+          : "Waiting on payment",
+        tone: overdue ? "danger" : "navy"
+      });
+    }
   });
 
-  function homeBadgeColor(status) {
-    status = status || "";
-    if (status.includes("Needs Approval") || status.includes("Active")) return "#bf0a30";
-    if (status.includes("Needs Parts")) return "#c17d00";
-    if (status.includes("Needs Scheduled")) return "#1a5fbf";
-    return "#002868";
-  }
+  const onFloor = openJobs.filter(j => canonicalStatus(j.status) === "Active");
+  const unscheduled = openJobs.filter(j => canonicalStatus(j.status) === "Needs Scheduled");
 
-  const recentHtml = Array.from(homeGroups.entries()).slice(0, 6).map(([key, list]) => {
-    if (list.length === 1) {
-      const j = list[0];
-      const status = j.status || "Needs Approval";
-      const color = homeBadgeColor(status);
-      return `<div onclick="show('job','${j.id}')" style="background:#fff;border-left:4px solid ${color};border-radius:6px;padding:0.55rem 0.7rem;margin-bottom:0.4rem;cursor:pointer;box-shadow:0 1px 3px rgba(0,40,104,0.08)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-          <div style="flex:1;min-width:0">
-            <div style="font-weight:800;font-size:0.95rem">${j.customerName || "—"} <span style="font-size:11px;color:#002868;font-weight:700">${jobLabel(j)}</span></div>
-            <div style="font-size:12px;color:#444;margin-top:0.1rem">${j.boat || "No boat"} · ${j.motor || ""}</div>
-          </div>
-          <span class="status-pill" style="background:${color};font-size:10px">${status}</span>
-        </div>
-      </div>`;
-    }
-    const name = list[0].customerName || "Unknown";
-    const gid = "hg-" + Math.random().toString(36).slice(2, 8);
-    const nested = list.map(j => {
-      const status = j.status || "Needs Approval";
-      const color = homeBadgeColor(status);
-      return `<div onclick="event.stopPropagation(); show('job','${j.id}')" style="border-left:4px solid ${color};padding:0.4rem 0.55rem;margin:0.15rem 0;background:#fafafa;border-radius:4px;cursor:pointer">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
-          <div style="flex:1;min-width:0">
-            <div style="font-size:11px;font-weight:700;color:#002868">${jobLabel(j)}</div>
-            <div style="font-size:12px;font-weight:700">${j.boat || "No boat"} · ${j.motor || ""}</div>
-          </div>
-          <span class="status-pill" style="background:${color};font-size:10px">${status}</span>
-        </div>
-      </div>`;
-    }).join("");
-    const nums = list.map(j => jobLabel(j)).slice(0, 3).join(" · ") + (list.length > 3 ? "…" : "");
-    return `<div style="background:#fff;border:2px solid #002868;border-radius:8px;padding:0.5rem 0.6rem;margin-bottom:0.4rem;box-shadow:0 1px 3px rgba(0,40,104,0.08)">
-      <div onclick="toggleGroup('${gid}')" style="font-weight:800;font-size:0.95rem;color:#002868;display:flex;justify-content:space-between;align-items:center;cursor:pointer">
-        <div>
-          <div>${name}</div>
-          <div style="font-size:10px;font-weight:700;color:#002868;margin-top:0.1rem">${nums}</div>
-        </div>
-        <span style="display:flex;align-items:center;gap:0.3rem">
-          <span style="font-size:11px;font-weight:700;background:#002868;color:#fff;padding:0.1rem 0.4rem;border-radius:10px">${list.length} jobs</span>
-          <span id="${gid}-chev">▸</span>
-        </span>
-      </div>
-      <div id="${gid}" style="display:none;margin-top:0.3rem">${nested}</div>
+  // Named tech assignments only when the job status itself carries a name (e.g. "Active - Jeremy 9am")
+  const assignments = onFloor.map(j => {
+    const extra = (j.status || "").replace(/^Active\s*-?\s*/i, "").trim();
+    return extra && extra.toLowerCase() !== "active" ? { j, note: extra } : { j, note: "" };
+  });
+
+  const pipeHtml = PIPELINE.map(col => {
+    const list = openJobs.filter(j => canonicalStatus(j.status) === col.key);
+    const total = list.reduce((s, j) => s + jobAmount(j), 0);
+    const names = list.slice(0, 2).map(j => {
+      const boat = j.boat ? ` · ${j.boat}` : "";
+      return `<div class="pipe-job" onclick="event.stopPropagation(); show('job','${j.id}')">${j.customerName || "—"}${boat}</div>`;
+    }).join("") + (list.length > 2 ? `<div class="pipe-job muted">+${list.length - 2} more</div>` : "");
+    return `<div class="pipe-col ${col.tone}" onclick="openPipeline('${col.key}')">
+      <div class="pipe-label">${col.label}</div>
+      <div class="pipe-count">${list.length}</div>
+      <div class="pipe-money">${money(total)}</div>
+      <div class="pipe-hint">${col.hint}</div>
+      ${names || `<div class="pipe-job muted">None right now</div>`}
     </div>`;
-  }).join("") || `<p style="color:#666">No open jobs yet.</p>`;
+  }).join("");
+
+  const attentionHtml = attention.length ? attention.map(({ j, why, tone }) => `
+    <div class="hub-row" onclick="show('job','${j.id}')">
+      <div class="hub-row-main">
+        <div class="who">${j.customerName || "—"} <span class="job-no">${jobLabel(j)}</span></div>
+        <div class="meta-line">${j.boat || "No boat"} · ${j.motor || ""}</div>
+        <div class="hub-why ${tone}">${why}</div>
+      </div>
+      <div class="hub-row-side">
+        <span class="status-pill" style="background:${statusColor(j.status)}">${j.status || ""}</span>
+        <div class="hub-amt">${money(jobAmount(j))}</div>
+      </div>
+    </div>`).join("") : `<p class="muted-copy">Nothing needs attention right now.</p>`;
+
+  const floorHtml = onFloor.length ? onFloor.map(j => {
+    const extra = (j.status || "").replace(/^Active\s*-?\s*/i, "").trim();
+    const note = extra && extra.toLowerCase() !== "active" ? extra : "On the floor";
+    return `<div class="hub-row" onclick="show('job','${j.id}')">
+      <div class="hub-row-main">
+        <div class="who">${j.customerName || "—"} <span class="job-no">${jobLabel(j)}</span></div>
+        <div class="meta-line">${j.boat || "No boat"} · ${j.motor || ""}</div>
+        <div class="hub-why">${note}</div>
+      </div>
+    </div>`;
+  }).join("") : `<p class="muted-copy">No jobs marked Active.</p>`;
+
+  const unscheduledHtml = unscheduled.length ? unscheduled.map(j => `
+    <div class="hub-row" onclick="show('job','${j.id}')">
+      <div class="hub-row-main">
+        <div class="who">${j.customerName || "—"} <span class="job-no">${jobLabel(j)}</span></div>
+        <div class="meta-line">${j.boat || "No boat"} · ${j.motor || ""}</div>
+        <div class="hub-why">Needs to be scheduled</div>
+      </div>
+    </div>`).join("") : `<p class="muted-copy">No jobs waiting to be scheduled.</p>`;
+
+  const named = assignments.filter(a => a.note);
+  const namedHtml = named.length ? named.map(({ j, note }) => `
+    <div class="hub-row" onclick="show('job','${j.id}')">
+      <div class="hub-row-main">
+        <div class="who">${note}</div>
+        <div class="meta-line">${j.customerName || "—"} · ${jobLabel(j)} · ${jobLaborHours(j)} hrs on the job</div>
+      </div>
+    </div>`).join("") : `<p class="muted-copy">No technician names are on a job status yet.</p>`;
 
   return `
-  <div style="max-width:900px;margin:0 auto">
-    <h2 style="margin:0 0 0.3rem;color:#002868;font-size:1.6rem;font-weight:800">American Outboard Motors</h2>
-    <p style="margin:0 0 1rem;color:#444;font-size:14px">Shop command center · ${openJobs.length} open job${openJobs.length === 1 ? "" : "s"}</p>
+  <div class="dash hub">
+    <div class="dash-hero">
+      <div class="page-kicker">American Outboard Motors · Cordova, MD</div>
+      <h2>Shop Command Center</h2>
+      <p class="page-sub">${openJobs.length} open job${openJobs.length === 1 ? "" : "s"} on the board · <button class="text-link" onclick="show('new')">New estimate</button> · <button class="text-link" onclick="show('parts')">Find a part</button> · <button class="text-link" onclick="show('customers')">Customers</button></p>
+    </div>
 
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1rem">
-      <div onclick="show('board')" style="flex:1;min-width:120px;background:#fff;border:2px solid #002868;border-radius:8px;padding:0.6rem;text-align:center;cursor:pointer">
-        <div style="font-size:1.5rem;font-weight:800;color:#002868">${openJobs.length}</div>
-        <div style="font-size:12px;font-weight:700;color:#002868">Open Jobs</div>
+    <div class="stat-grid hub-kpis">
+      <div class="stat-card clickable" onclick="show('board')">
+        <div class="stat-value">${openJobs.length}</div>
+        <div class="stat-label">Open Jobs</div>
       </div>
-      <div style="flex:1;min-width:120px;background:#fff;border:2px solid #bf0a30;border-radius:8px;padding:0.6rem;text-align:center">
-        <div style="font-size:1.5rem;font-weight:800;color:#bf0a30">${needsApproval}</div>
-        <div style="font-size:12px;font-weight:700;color:#bf0a30">Needs Approval</div>
+      <div class="stat-card">
+        <div class="stat-value money">${money(pipelineValue)}</div>
+        <div class="stat-label">Work on the Books</div>
       </div>
-      <div style="flex:1;min-width:120px;background:#fff;border:2px solid #c17d00;border-radius:8px;padding:0.6rem;text-align:center">
-        <div style="font-size:1.5rem;font-weight:800;color:#c17d00">${needsParts}</div>
-        <div style="font-size:12px;font-weight:700;color:#c17d00">Needs Parts</div>
+      <div class="stat-card clickable" onclick="openPipeline('Needs Invoiced')">
+        <div class="stat-value money">${money(invoiceValue)}</div>
+        <div class="stat-label">Open Invoices</div>
+        <div class="stat-note">${invoiceJobs.length} job${invoiceJobs.length === 1 ? "" : "s"} to invoice or collect</div>
       </div>
-      <div style="flex:1;min-width:120px;background:#fff;border:2px solid #1a5fbf;border-radius:8px;padding:0.6rem;text-align:center">
-        <div style="font-size:1.5rem;font-weight:800;color:#1a5fbf">${needsScheduled}</div>
-        <div style="font-size:12px;font-weight:700;color:#1a5fbf">Needs Scheduled</div>
-      </div>
-      <div style="flex:1;min-width:120px;background:#fff;border:2px solid #bf0a30;border-radius:8px;padding:0.6rem;text-align:center">
-        <div style="font-size:1.5rem;font-weight:800;color:#bf0a30">${active}</div>
-        <div style="font-size:12px;font-weight:700;color:#bf0a30">Active</div>
+      <div class="stat-card gold clickable" onclick="show('parts')">
+        <div class="stat-value">${unpricedParts}</div>
+        <div class="stat-label">Parts Need a Price</div>
+        <div class="stat-note">${pricedParts} priced in the catalog${unpricedJobLines ? ` · ${unpricedJobLines} unpriced job lines` : ""}</div>
       </div>
     </div>
 
-    <div style="display:flex;gap:1rem;flex-wrap:wrap">
-      <div style="flex:2;min-width:280px">
-        <h3 style="margin:0 0 0.5rem;color:#002868;font-size:1.1rem;font-weight:800">Recent Open Jobs</h3>
-        ${recentHtml}
-        <button class="btn" style="margin-top:0.5rem" onclick="show('board')">View All Jobs</button>
-      </div>
-      <div style="flex:1;min-width:200px">
-        <h3 style="margin:0 0 0.5rem;color:#002868;font-size:1.1rem;font-weight:800">Go To</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem">
-          <button class="btn" onclick="show('board')" style="padding:0.6rem 0.3rem;font-size:12px">Jobs</button>
-          <button class="btn secondary" onclick="show('company')" style="padding:0.6rem 0.3rem;font-size:12px">Company</button>
-          <button class="btn secondary" onclick="show('customers')" style="padding:0.6rem 0.3rem;font-size:12px">Customers</button>
-          <button class="btn secondary" onclick="show('parts')" style="padding:0.6rem 0.3rem;font-size:12px">Parts</button>
-          <button class="btn secondary" onclick="show('archive')" style="padding:0.6rem 0.3rem;font-size:12px">Archive</button>
-          <button class="btn secondary" onclick="show('new')" style="padding:0.6rem 0.3rem;font-size:12px">New Estimate</button>
+    <div class="pipe-head">
+      <h3>Job pipeline</h3>
+      <span>Counts and totals from current jobs</span>
+    </div>
+    <div class="pipeline">${pipeHtml}</div>
+
+    <div class="hub-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Needs attention</h3>
+          <button class="panel-link" onclick="show('board')">Open jobs</button>
         </div>
+        ${attentionHtml}
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Shop floor</h3>
+          <span class="coming-tag">ShopChex calendar coming</span>
+        </div>
+        <p class="panel-note">A live week view will come from ShopChex. What you see here is pulled from job status, not a calendar.</p>
+        <div class="hub-subhead">On the floor</div>
+        ${floorHtml}
+        <div class="hub-subhead">Waiting to be scheduled</div>
+        ${unscheduledHtml}
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Shop labor</h3>
+          <span class="coming-tag">TimeChex hours coming</span>
+        </div>
+        <p class="panel-note">Live technician clocks will come from TimeChex. Hours below are already entered on the jobs.</p>
+        <div class="labor-stats">
+          <div><strong>${laborHours % 1 ? laborHours.toFixed(1) : laborHours}</strong><span>hrs on open jobs</span></div>
+          <div><strong>${money(openJobs.reduce((s, j) => s + (j.labor || []).reduce((a, l) => a + (parseFloat(l.hours) || 0) * RATES.tech, 0), 0))}</strong><span>labor value at shop rates</span></div>
+        </div>
+        <div class="hub-subhead">Named on a job</div>
+        ${namedHtml}
       </div>
     </div>
   </div>`;
@@ -586,20 +722,20 @@ function renderHome() {
 function renderCompany() {
   const co = JSON.parse(localStorage.getItem("aom_company") || "{}");
   return `
-  <div style="max-width:700px;margin:0 auto">
-    <h2 style="margin:0 0 0.8rem;color:#002868;font-weight:800">Company</h2>
-    <div style="background:#fff;border:2px solid #002868;border-radius:8px;padding:0.8rem;margin-bottom:1rem">
-      <div style="font-weight:800;margin-bottom:0.5rem">Document Header Info</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;font-size:14px">
-        <div><strong>Business Name</strong><br>${co.businessName || "American Outboard Motors"}</div>
-        <div><strong>Phone</strong><br>${co.phone || "—"}</div>
-        <div><strong>Email</strong><br>${co.email || "—"}</div>
-        <div><strong>Address</strong><br>${co.address || "12611 Ocean Gateway, Cordova, MD 21625"}</div>
+  <div style="max-width:760px">
+    <div class="page-head"><h2>Company</h2></div>
+    <div class="panel" style="margin-bottom:1.1rem">
+      <div class="panel-head"><h3>Document header info</h3></div>
+      <div class="info-grid">
+        <div><strong>Business Name</strong>${co.businessName || "American Outboard Motors"}</div>
+        <div><strong>Phone</strong>${co.phone || '<span class="placeholder-hint">Add a phone number</span>'}</div>
+        <div><strong>Email</strong>${co.email || '<span class="placeholder-hint">Add an email address</span>'}</div>
+        <div><strong>Address</strong>${co.address || "12611 Ocean Gateway, Cordova, MD 21625"}</div>
       </div>
-      <button class="btn" style="margin-top:0.6rem" onclick="editCompany()">Edit Company Info</button>
+      <button class="btn" style="margin-top:1rem" onclick="editCompany()">Edit Company Info</button>
     </div>
-    <h3 style="color:#002868;font-weight:800;margin:0 0 0.5rem">Admin</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem">
+    <h3 class="panel-head" style="display:block;margin:0 0 0.6rem;color:var(--navy);font-weight:800">Admin</h3>
+    <div class="shortcut-list" style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem">
       <button class="btn secondary" onclick="show('customers')">Customers</button>
       <button class="btn secondary" onclick="show('parts')">Parts</button>
       <button class="btn secondary" onclick="alert('Employees — coming with timesheet cut')">Employees</button>
@@ -625,11 +761,11 @@ function renderArchive() {
   const archivedJobs = jobs.filter(j => (j.status || "").startsWith("Done, Archived") || (j.status || "").includes("Archived"));
   const jobRows = archivedJobs.map(j => `<tr onclick="show('job','${j.id}')" style="cursor:pointer"><td>${jobLabel(j)}</td><td>${j.customerName || "—"}</td><td>${j.boat || ""}</td><td>${j.status || ""}</td></tr>`).join("") || `<tr><td colspan="4" style="color:#666">No archived jobs yet.</td></tr>`;
   return `
-  <div style="max-width:800px;margin:0 auto">
-    <h2 style="margin:0 0 0.8rem;color:#002868;font-weight:800">Archive</h2>
-    <h3 style="color:#002868;font-size:1rem;margin:0 0 0.4rem">Archived Jobs / Invoices</h3>
-    <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;margin-bottom:1rem">
-      <thead><tr style="background:#002868;color:#fff"><th style="text-align:left;padding:0.4rem">Job</th><th style="text-align:left;padding:0.4rem">Customer</th><th style="text-align:left;padding:0.4rem">Boat</th><th style="text-align:left;padding:0.4rem">Status</th></tr></thead>
+  <div>
+    <div class="page-head"><h2>Archive</h2></div>
+    <h3 style="color:var(--navy);font-size:0.95rem;margin:0 0 0.5rem;font-weight:800">Archived jobs / invoices</h3>
+    <table class="data-table" style="margin-bottom:1rem">
+      <thead><tr><th>Job</th><th>Customer</th><th>Boat</th><th>Status</th></tr></thead>
       <tbody>${jobRows}</tbody>
     </table>
     <p style="color:#666;font-size:13px">Customers and parts archive views will land with the next admin cut. Mark a job Done, Archived to see it here.</p>
@@ -637,7 +773,7 @@ function renderArchive() {
 }
 
 function renderBoard() {
-  if (!jobs.length) return `<div class="section"><h2>No open jobs yet</h2><p>Hit + New Quote to start one.</p></div>`;
+  if (!jobs.length) return `<div class="section"><h2>No open jobs yet</h2><p>Use New to start an estimate.</p></div>`;
 
   const openJobs = jobs.filter(j => !(j.status || "").startsWith("Done, Archived"));
   const needsApproval = openJobs.filter(j => (j.status || "").includes("Needs Approval")).length;
@@ -657,13 +793,13 @@ function renderBoard() {
 
   function badgeColor(status) {
     status = status || "";
-    if (status.includes("Needs Approval")) return "#bf0a30";
-    if (status.includes("Needs Parts")) return "#c17d00";
-    if (status.includes("Needs Scheduled")) return "#1a5fbf";
-    if (status.includes("Active")) return "#bf0a30";
-    if (status.includes("Needs Invoiced")) return "#002868";
-    if (status.startsWith("Done")) return "#555";
-    return "#002868";
+    if (status.includes("Needs Approval")) return "#C41E3A";
+    if (status.includes("Needs Parts")) return "#B8860B";
+    if (status.includes("Needs Scheduled")) return "#1A56A0";
+    if (status.includes("Active")) return "#C41E3A";
+    if (status.includes("Needs Invoiced")) return "#0B1F3A";
+    if (status.startsWith("Done")) return "#5A6A7C";
+    return "#0B1F3A";
   }
 
   function renderSingleCard(j) {
@@ -747,10 +883,10 @@ function renderBoard() {
     .join("");
 
   return `
-  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start">
-    <div style="flex:1;min-width:280px">
-      <h2 style="margin:0 0 0.5rem;color:#002868;font-size:1.4rem;font-weight:800">Jobs</h2>
-      <div class="filter-chips" style="margin-bottom:0.5rem">
+  <div class="board-layout">
+    <div>
+      <div class="page-head"><h2>Jobs</h2></div>
+      <div class="filter-chips">
         <button onclick="filterByStatusChip('')" class="active" data-filter="">All</button>
         <button onclick="filterByStatusChip('Needs Approval')" data-filter="Needs Approval">Needs Approval</button>
         <button onclick="filterByStatusChip('Needs Parts')" data-filter="Needs Parts">Needs Parts</button>
@@ -758,44 +894,42 @@ function renderBoard() {
         <button onclick="filterByStatusChip('Active')" data-filter="Active">Active</button>
         <button onclick="filterByStatusChip('Needs Invoiced')" data-filter="Needs Invoiced">Needs Invoiced</button>
       </div>
-      <div id="sortBar" style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.6rem;align-items:center">
-        <span style="font-size:12px;font-weight:700;color:#002868">Sort:</span>
+      <div id="sortBar">
+        <span>Sort</span>
         <button class="btn secondary sort-btn" data-field="customerName" style="padding:0.25rem 0.55rem;font-size:12px" onclick="sortBoard('customerName')">Name <span class="sort-icon"></span></button>
         <button class="btn secondary sort-btn" data-field="received" style="padding:0.25rem 0.55rem;font-size:12px" onclick="sortBoard('received')">Date Received <span class="sort-icon"></span></button>
         <button class="btn secondary sort-btn" data-field="status" style="padding:0.25rem 0.55rem;font-size:12px" onclick="sortBoard('status')">Status <span class="sort-icon"></span></button>
       </div>
-      <input id="quickSearch" placeholder="Search jobs, customers, boats..." oninput="filterBoard(this.value)" style="width:100%;font-size:15px;padding:0.55rem;margin-bottom:0.8rem;border:2px solid #002868;border-radius:6px">
+      <input id="quickSearch" placeholder="Search jobs, customers, boats…">
       <div id="jobList">${jobListHtml}</div>
     </div>
 
-    <div style="width:200px;flex-shrink:0">
-      <div style="background:#fff;border:2px solid #002868;border-radius:8px;padding:0.5rem;margin-bottom:0.4rem;text-align:center">
-        <div style="font-size:1.6rem;font-weight:800;color:#002868">${openJobs.length}</div>
-        <div style="font-weight:700;font-size:13px;color:#002868">Open Jobs</div>
+    <div class="stat-rail">
+      <div class="stat-card">
+        <div class="stat-value">${openJobs.length}</div>
+        <div class="stat-label">Open Jobs</div>
       </div>
-      <div style="background:#fff;border:2px solid #bf0a30;border-radius:8px;padding:0.5rem;margin-bottom:0.4rem;text-align:center">
-        <div style="font-size:1.6rem;font-weight:800;color:#bf0a30">${needsApproval}</div>
-        <div style="font-weight:700;font-size:13px;color:#bf0a30">Needs Approval</div>
+      <div class="stat-card danger">
+        <div class="stat-value">${needsApproval}</div>
+        <div class="stat-label">Needs Approval</div>
       </div>
-      <div style="background:#fff;border:2px solid #c17d00;border-radius:8px;padding:0.5rem;margin-bottom:0.4rem;text-align:center">
-        <div style="font-size:1.6rem;font-weight:800;color:#c17d00">${needsParts}</div>
-        <div style="font-weight:700;font-size:13px;color:#c17d00">Needs Parts</div>
+      <div class="stat-card gold">
+        <div class="stat-value">${needsParts}</div>
+        <div class="stat-label">Needs Parts</div>
       </div>
-      <div style="background:#fff;border:2px solid #1a5fbf;border-radius:8px;padding:0.5rem;margin-bottom:0.4rem;text-align:center">
-        <div style="font-size:1.6rem;font-weight:800;color:#1a5fbf">${needsScheduled}</div>
-        <div style="font-weight:700;font-size:13px;color:#1a5fbf">Needs Scheduled</div>
+      <div class="stat-card blue">
+        <div class="stat-value">${needsScheduled}</div>
+        <div class="stat-label">Needs Scheduled</div>
       </div>
-      <div style="background:#fff;border:2px solid #bf0a30;border-radius:8px;padding:0.5rem;margin-bottom:0.4rem;text-align:center">
-        <div style="font-size:1.6rem;font-weight:800;color:#bf0a30">${active}</div>
-        <div style="font-weight:700;font-size:13px;color:#bf0a30">Active Today</div>
+      <div class="stat-card danger">
+        <div class="stat-value">${active}</div>
+        <div class="stat-label">Active Today</div>
       </div>
-      <div style="background:#002868;color:#fff;border-radius:8px;padding:0.55rem">
-        <div style="font-weight:800;margin-bottom:0.35rem;font-size:13px">Quick Actions</div>
-        <div style="display:flex;flex-direction:column;gap:0.25rem">
-          <button class="btn" style="background:#fff;color:#002868;border:none;text-align:left;padding:0.3rem 0.5rem;font-size:12px" onclick="show('customers')">Customers</button>
-          <button class="btn" style="background:#fff;color:#002868;border:none;text-align:left;padding:0.3rem 0.5rem;font-size:12px" onclick="show('new')">New Quote</button>
-          <button class="btn" style="background:#fff;color:#002868;border:none;text-align:left;padding:0.3rem 0.5rem;font-size:12px" onclick="show('parts')">Parts</button>
-        </div>
+      <div class="side-actions">
+        <h4>Quick actions</h4>
+        <button onclick="show('customers')">Customers</button>
+        <button onclick="show('new')">New Estimate</button>
+        <button onclick="show('parts')">Parts</button>
       </div>
     </div>
   </div>`;
@@ -881,8 +1015,8 @@ function filterBoard(q) {
 
 function renderNewCustomer() {
   return `
-  <div style="max-width:520px;margin:0 auto">
-    <h2 style="margin:0 0 0.8rem;color:#002868;font-weight:800">New Customer</h2>
+  <div style="max-width:560px">
+    <div class="page-head"><h2>New Customer</h2></div>
     <form onsubmit="createCustomer(event)" style="background:#fff;border:2px solid #002868;border-radius:8px;padding:0.8rem">
       <div style="margin-bottom:0.5rem"><label style="font-weight:700;font-size:13px">Name</label><br><input name="name" required style="width:100%;padding:0.4rem;border:1px solid #ccc;border-radius:4px"></div>
       <div style="margin-bottom:0.5rem"><label style="font-weight:700;font-size:13px">Phone</label><br><input name="phone" style="width:100%;padding:0.4rem;border:1px solid #ccc;border-radius:4px"></div>
@@ -913,8 +1047,14 @@ function createCustomer(e) {
 }
 
 function renderCustomers() {
-  if (!customers.length) return `<div class="section"><h2>No customers yet</h2><p>Create a job to add one.</p></div>`;
+  const head = `
+  <div class="page-head">
+    <h2>Customers</h2>
+    <button class="btn" onclick="show('newcustomer')">+ New Customer</button>
+  </div>`;
+  if (!customers.length) return head + `<div class="section"><h2>No customers yet</h2><p>Create a job or add a customer to get started.</p></div>`;
   return `
+  ${head}
   <div style="margin-bottom:0.4rem">
     <input id="custQuickSearch" placeholder="Search customers..." oninput="filterCustomers(this.value)" style="width:100%;max-width:360px">
   </div>
@@ -998,8 +1138,8 @@ function renderCustomer(id) {
   const unattachedMotors = motors.filter(m => !m.currentCustomerId);
 
   return `
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
-    <h2 style="margin:0;font-size:1.1rem;color:#002868">${c.name} <span class="id-badge">${c.customerNumber || ""}</span></h2>
+  <div class="job-head">
+    <h2>${c.name} <span class="id-badge">${c.customerNumber || ""}</span></h2>
     <button class="btn secondary" onclick="show('customers')">← Customers</button>
   </div>
 
@@ -1067,7 +1207,7 @@ function renderCustomer(id) {
   <div class="section">
     <h2>Jobs (${relatedJobs.length})</h2>
     ${relatedJobs.length ? relatedJobs.map(j => `<div style="padding:0.3rem 0;border-bottom:1px solid #ddd;cursor:pointer" onclick="show('job','${j.id}')">
-      ${j.boat||"Job"} · ${j.motor||""} · <span class="id-badge">${punchLabel(j)}</span> · ${j.status} · ${j.received||""}
+      ${j.boat||"Job"} · ${j.motor||""} · <span class="id-badge">${jobLabel(j)}</span> · ${j.status} · ${j.received||""}
     </div>`).join("") : "<p>No jobs yet.</p>"}
   </div>`;
 }
@@ -1091,10 +1231,10 @@ function saveCustomer(e, id) {
 
 function renderParts() {
   return `
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
-    <h2 style="margin:0">Parts Catalog (${parts.length})</h2>
+  <div class="page-head">
+    <h2>Parts Catalog (${parts.length})</h2>
     <div>
-      <button class="btn secondary" onclick="mergeCatalog(); show('parts')">Reload Catalog</button>
+      <button class="btn secondary" onclick="mergeCatalog(); dedupeParts(); show('parts')">Reload Catalog</button>
       <button class="btn" onclick="show('newpart')">+ New Part</button>
     </div>
   </div>
@@ -1122,7 +1262,7 @@ function renderParts() {
             <td>${p.category || "—"}</td>
             <td>${p.sku || "—"}</td>
             <td>${p.qtySize || "—"}</td>
-            <td>$${(p.price||0).toFixed(2)}</td>
+            <td>$${(p.price||0).toFixed(2)}${needsPrice(p) ? ' <span class="price-needed">price needed</span>' : ""}</td>
           </tr>
         `).join("")}
       </tbody>
@@ -1164,7 +1304,7 @@ function renderPart(id) {
         <div><label>UPC (optional)</label><input name="upc" value="${p.upc||""}" placeholder="barcode"></div>
         <div><label>Qty on Hand</label><input name="qtyOnHand" type="number" value="${p.qtyOnHand||0}"></div>
         <div><label>Description</label><input name="description" value="${p.description||""}"></div>
-        <div><label>Default Price</label><input name="price" type="number" step="0.01" value="${p.price||0}"></div>
+        <div><label>Default Price</label><input name="price" type="number" step="0.01" value="${p.price||0}">${needsPrice(p) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
       </div>
       <br>
       <button class="btn" type="submit">Save Part</button>
@@ -1178,7 +1318,7 @@ function renderNewPart() {
   const catOptions = CATEGORIES.map(c => `<option value="${c}">`).join("");
   return `
   <div class="section">
-    <h2>New Part</h2>
+    <div class="page-head"><h2>New Part</h2></div>
     <form onsubmit="createPart(event)">
       <div class="form-grid">
         <div><label>Brand</label>
@@ -1251,8 +1391,8 @@ function deletePart(id) {
 
 function renderNew() {
   return `
+  <div class="page-head"><h2>New Estimate</h2></div>
   <div class="section">
-    <h2>New Quote</h2>
     <div class="search-box">
       <label>Find existing customer</label>
       <input id="custSearch" oninput="searchCust(this.value)" placeholder="Type name or phone...">
@@ -1281,15 +1421,15 @@ function renderNew() {
 
       <div style="margin:0.8rem 0">
         <label>Work Groups</label>
-        <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.3rem">
-          ${WORK_GROUPS.map(g => `<label style="font-weight:600;font-size:13px"><input type="checkbox" name="workGroups" value="${g}"> ${g}</label>`).join("")}
+        <div class="checkbox-row">
+          ${WORK_GROUPS.map(g => `<label><input type="checkbox" name="workGroups" value="${g}"> ${g}</label>`).join("")}
         </div>
       </div>
       <div style="margin:0.6rem 0">
         <label>Note</label>
         <textarea name="note" placeholder="Boat is in the driveway with a blue cover..." style="width:100%;min-height:60px"></textarea>
       </div>
-      <button class="btn" type="submit">Finish Quote</button>
+      <button class="btn" type="submit">Save Estimate</button>
       <button class="btn secondary" type="button" onclick="show('board')">Cancel</button>
     </form>
   </div>`;
@@ -1476,7 +1616,7 @@ function createJob(e) {
     sn: snVal.trim() ? snVal.trim() : nextTempSN(),
     family: f.get("family"),
     received: received,
-    status: "Open",
+    status: "Needs Approval",
     labor: [],
     services: [],
     parts: [],
@@ -1497,16 +1637,24 @@ function renderJob(id) {
   const pid = punchLabel(j);
 
   return `
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
-    <h2 style="margin:0;font-size:1.1rem;color:#002868">${j.customerName} — ${j.boat || "Job"} <span class="id-badge">${pid}</span></h2>
+  <div class="job-head">
+    <h2>${j.customerName} — ${j.boat || "Job"} <span class="id-badge">${jobLabel(j)}</span></h2>
     <div>
-      <select onchange="updateStatus('${j.id}', this.value)" style="font-size:13px">
-        ${STATUSES.map(s => `<option ${s===j.status?"selected":""}>${s}</option>`).join("")}
+      <select onchange="updateStatus('${j.id}', this.value)">
+        ${STATUSES.map(s => `<option ${statusSelected(j.status, s)?"selected":""}>${s}</option>`).join("")}
       </select>
       <button class="btn secondary" onclick="show('board')">← Board</button>
     </div>
   </div>
-  <div class="meta" style="margin-bottom:0.5rem">Cust # ${j.customerNumber || "—"} · Received: ${j.received || "—"} · Motor: ${j.motor || "—"} · SN: ${j.sn || "—"} · Family: ${j.family || "—"}</div>
+  <div class="meta">Cust # ${j.customerNumber || "—"} · Received: ${j.received || "—"} · Motor: ${j.motor || "—"} · SN: ${j.sn || "—"} · Family: ${j.family || "—"}</div>
+
+  <div class="invoice-bar">
+    <div class="punch">TimeChex punch ID: <strong>${pid}</strong></div>
+    <div>
+      <span class="total">Invoice total: $${grand.toFixed(2)}</span>
+      <button class="btn" onclick="printInvoice('${j.id}')">Print / PDF</button>
+    </div>
+  </div>
 
   <div class="sections-grid">
     <div class="section">
@@ -1552,12 +1700,7 @@ function renderJob(id) {
       <div class="total">$${partsTotal.toFixed(2)}</div>
     </div>
   </div>
-
-  <div class="section" style="text-align:right">
-    <div class="total" style="font-size:1.4rem">INVOICE TOTAL: $${grand.toFixed(2)}</div>
-    <button class="btn" onclick="printInvoice('${j.id}')">Print / PDF</button>
-    <p class="meta">TimeChex punch ID: <strong>${pid}</strong></p>
-  </div>`;
+`;
 }
 
 function lineLabor(jid, i, l) {
@@ -1582,12 +1725,16 @@ function lineService(jid, i, l) {
 }
 function lineParts(jid, i, l) {
   const price = (parseFloat(l.price) || 0).toFixed(2);
+  const flag = needsPrice(l) ? '<span class="price-needed">price needed</span>' : "";
   return `<div class="line parts">
     <input type="number" step="1" value="${l.qty||""}" placeholder="qty" onchange="updateLine('${jid}','parts',${i},'qty',this.value)">
     <input value="${l.desc||""}" placeholder="desc / part #" onchange="updateLine('${jid}','parts',${i},'desc',this.value)">
-    <div style="display:flex;align-items:center;gap:2px">
-      <span style="font-size:12px;font-weight:700;color:#002868">$</span>
-      <input type="number" step="0.01" value="${price}" placeholder="0.00" onchange="updateLine('${jid}','parts',${i},'price',this.value)" style="width:100%">
+    <div>
+      <div style="display:flex;align-items:center;gap:2px">
+        <span style="font-size:12px;font-weight:700;color:var(--navy)">$</span>
+        <input type="number" step="0.01" value="${price}" placeholder="0.00" onchange="updateLine('${jid}','parts',${i},'price',this.value)" style="width:100%">
+      </div>
+      ${flag}
     </div>
     <button class="btn secondary" style="padding:0.2rem 0.3rem" onclick="removeLine('${jid}','parts',${i})">×</button>
   </div>`;
@@ -1621,8 +1768,9 @@ function printInvoice(id) {
   const serviceTotal = j.services.reduce((s,l) => s + (parseFloat(l.qty)||1) * (parseFloat(l.amount)||0), 0);
   const partsTotal = j.parts.reduce((s,l) => s + (parseFloat(l.qty)||0)*(parseFloat(l.price)||0), 0);
   const pid = punchLabel(j);
+  const jnum = jobLabel(j);
   w.document.write(`
-    <html><head><title>Invoice ${pid}</title>
+    <html><head><title>Invoice ${jnum}</title>
     <style>body{font-family:sans-serif;max-width:700px;margin:2rem auto;color:#000} table{width:100%;border-collapse:collapse} td,th{padding:4px;border-bottom:1px solid #002868;text-align:left} .right{text-align:right}</style>
     </head><body>
     <h1 style="color:#002868">American Outboard Motors</h1>
@@ -1637,7 +1785,7 @@ function printInvoice(id) {
     <h3>Parts</h3>
     <table>${j.parts.map(l=>`<tr><td>${l.qty}x</td><td>${l.desc}</td><td class="right">$${((l.qty||0)*(l.price||0)).toFixed(2)}</td></tr>`).join("")}</table>
     <h2 class="right" style="color:#002868">Total: $${(laborTotal+serviceTotal+partsTotal).toFixed(2)}</h2>
-    <p>Work order ID: ${pid}</p>
+    <p>Job: ${jnum}<br>TimeChex punch ID: ${pid}</p>
     </body></html>`);
   w.document.close();
   w.print();
@@ -1773,7 +1921,7 @@ function deleteMotor(id) {
 function renderNewBoat(prefillCustomerId) {
   const custOpts = customers.map(c => `<option value="${c.id}" ${c.id===prefillCustomerId?"selected":""}>${c.name}</option>`).join("");
   return `
-  <h2>New Boat</h2>
+  <div class="page-head"><h2>New Boat</h2></div>
   <form onsubmit="saveBoat(event)">
     <div class="form-grid">
       <div><label>Name / Nickname *</label><input name="name" required placeholder="Scout 185"></div>
@@ -1832,7 +1980,7 @@ function renderBoat(id) {
   if (!b) return show("home");
   const custOpts = customers.map(c => `<option value="${c.id}" ${c.id===b.currentCustomerId?"selected":""}>${c.name}</option>`).join("");
   return `
-  <h2>Edit Boat</h2>
+  <div class="page-head"><h2>Edit Boat</h2></div>
   <form onsubmit="saveBoat(event, '${b.id}')">
     <div class="form-grid">
       <div><label>Name / Nickname *</label><input name="name" value="${b.name||""}" required></div>
@@ -1857,7 +2005,7 @@ function renderNewMotor(prefillCustomerId) {
   const custOpts = customers.map(c => `<option value="${c.id}" ${c.id===prefillCustomerId?"selected":""}>${c.name}</option>`).join("");
   const boatOpts = boats.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
   return `
-  <h2>New Motor</h2>
+  <div class="page-head"><h2>New Motor</h2></div>
   <form onsubmit="saveMotor(event)">
     <div class="form-grid">
       <div><label>Brand *</label><input name="brand" required placeholder="Yamaha"></div>
@@ -1919,7 +2067,7 @@ function renderMotor(id) {
   const custOpts = customers.map(c => `<option value="${c.id}" ${c.id===m.currentCustomerId?"selected":""}>${c.name}</option>`).join("");
   const boatOpts = boats.map(b => `<option value="${b.id}" ${b.id===m.currentBoatId?"selected":""}>${b.name}</option>`).join("");
   return `
-  <h2>Edit Motor</h2>
+  <div class="page-head"><h2>Edit Motor</h2></div>
   <form onsubmit="saveMotor(event, '${m.id}')">
     <div class="form-grid">
       <div><label>Brand *</label><input name="brand" value="${m.brand||""}" required></div>
