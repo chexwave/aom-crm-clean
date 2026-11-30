@@ -144,28 +144,66 @@ boat, motor, sn   // display text, kept in sync from the profiles
 - New Estimate picks customer → that customer's active boats → motors on that boat (all checked) plus their loose motors, with an hours box per motor. New boats/motors can be added right there; a matching hull/serial uses the one on file.
 - Service history = records whose `boatId` / `motorIds` point at the profile.
 
-## Parts
+## Parts and inventory
 
-Still in `aom_parts`.
-
-
-## Inventory (parts catalog)
-
-Parts live in `aom_parts`. Each catalog item now also has:
+Parts live in `aom_parts` (seed version flag `aom_parts_v` = 4). TimeChex and ShopChex should read the same catalog and the same sales-order line flags.
 
 ```
-qtyOnHand          // number on the shelf; 0 is allowed
-reorderPoint       // optional number; blank means inventory is not auto-tracked
-inventoryStatus    // untracked | in stock | low | out | on order | needs ordering
+id, brand, category, productName, description, qtySize, sku, upc
+cost, price                  // shop cost and sell price
+qtyOnHand                    // number on the shelf; 0 is allowed
+reorderPoint                 // optional; blank means inventory is not auto-tracked
+inventoryStatus              // untracked | in stock | low | out | on order | needs ordering
+bin                          // optional free-text location (the shop does not use formal bin numbers)
+vendorId                     // points at aom_vendors; supplier is kept in sync with the vendor name
+supplier, supplierSku        // supplier is the vendor display name
+source                       // new | nos | used   (new = ordered from a vendor; nos = new old stock; used = salvaged from a donor motor)
+countVerified                // for NOS: false/absent means Count not verified; true once counted
+manualUrl, partsUrl          // optional links; left blank until the shop provides them
+alts[]                       // alternate part numbers
+supersedes[]                 // older numbers this part replaces
+supersededBy                 // newer part number to use instead
+onOrderQty                   // qty marked ordered on the catalog item itself (not on a sales order)
+sampleData                   // true when cost, price, or qty came from the sample seed
+stockLog[]  { id, at, type, qty, onHandAfter, reason, recordId, jobNumber, by, note }
+                             // type: received | used | adjusted. Never deleted.
 ```
 
-If status is left on **untracked** (the default) and a reorder point is set, the displayed status is derived: qty 0 → out, qty at or below the reorder point → low, otherwise in stock. If there is no reorder point and qty is 0, the item stays **Not tracked yet** so an empty catalog does not flood the Inventory tile.
+If status is left on **untracked** (the default) and a reorder point is set, the displayed status is derived: qty 0 → out, qty at or below the reorder point → low, otherwise in stock. If there is no reorder point and qty is 0, the item stays **Not tracked yet**.
 
-**Needs ordering** on the Inventory tile, the hub count, and the top of the Parts page comes only from **approved sales orders** (`parts[].orderStatus` of `needs-ordering` or `ordered`). Parts on open estimates and quotes are a separate, quieter reference: a collapsible “On estimates & quotes (not approved)” list on the Parts page, plus a small count on the Inventory tile. Those parts move into Needs ordering only after the quote is approved and becomes a sales order.
+**Sales-order stock.** When a quote becomes a sales order, each catalog part line is taken off the shelf immediately: `qtyOnHand` drops by the line qty and can go below zero. A negative on-hand count is shown in red as **Short X** and means the part needs ordering. Receiving a vendor order adds the qty back (for example, −1 becomes 0). Every move is written to `stockLog` (type `deducted` for the sales order, `received` from a vendor, `returned` if a sales order is moved back to a quote or a line is removed or changed). Line flags: `stockDeducted`, `stockDeductedQty`, `stockDeductedPartId`. Merging sales orders does not deduct a second time. AOM Yard and used/salvaged lines with no catalog part do not touch stock. Estimates and quotes do not change stock.
 
-**Non-catalog (generic) parts.** A line is “not in the catalog” when it has no `catalogId` and does not match a catalog item by SKU or exact name. This includes generic names such as “lower unit” or “connecting rod” with no part number. The line is flagged, and the Parts page keeps a **New parts to add** list. From there the shop can add the item to the catalog on the spot, or attach an existing catalog part and part number later. Attaching writes `catalogId` and `sku` onto every open record line that uses that name. A **+ Generic part** button on a document adds a named line without requiring a catalog match. Optional line flags: `generic: true`.
+**Needs ordering** (Parts tab, hub count, Inventory tile) comes from two places, grouped by vendor (AOM Yard is excluded):
+1. Approved sales orders with `parts[].orderStatus` of `needs-ordering` or `ordered`.
+2. Catalog items below zero, or at or below their reorder point.
 
-Do not invent stock quantities or catalog prices.
+Parts on open estimates and quotes stay a quieter reference: a collapsible “On estimates & quotes (not approved)” list on the catalog tab. They move into Needs ordering only after the quote becomes a sales order.
+
+**Mark ordered / Mark received** on a sales-order line updates `orderStatus`. Received adds enough quantity to fill a short (or the arrived qty) and writes a `received` stock-log entry (`stockReceived` on the line prevents a double count). Anyone can adjust a count if they type a reason; the change is written to the log, which is never deleted. A catalog part that is on a job or has history cannot be deleted.
+
+**Non-catalog (generic) parts.** A line is “not in the catalog” when it has no `catalogId` and does not match a catalog item by SKU or exact name, **except** used/salvaged lines (`source: used`). Salvaged parts pulled from a donor motor often have no part number (for example, a starter pull cable) and do not need a catalog entry, so they stay off the **New parts to add** list. Optional line fields: `donorNote` (where it came from). A **new** line from a vendor (`source: new`) needs both `vendorId` and a part number (`sku` / `partNo`) before the quote can become a sales order or the line can be marked ordered. Optional line flags: `generic: true`, `stockReceived`, `stockDeducted`, `cost`, `priceSuggested`.
+
+**Vendors** live in `aom_vendors`:
+
+```
+id, name, accountNumber, website, phone, email, rep, notes, active, markupPct
+```
+
+Seeded names (contact fields left blank): **Mesco**, **Donovan Marine**, **boats.net**, **Amazon**, and **AOM Yard**. AOM Yard is for used and salvaged parts pulled from donor motors on the property. Used/salvaged lines default to AOM Yard. AOM Yard never appears in Needs ordering and does not require a part number. The other vendors are shops the team orders from. `markupPct` is an optional override of the shop default.
+
+**Suggested markup** lives in `aom_parts_settings`:
+
+```
+defaultMarkupPct     // shop standard is 25
+placeholder          // false — 25% is the shop standard, not a placeholder
+categoryMarkup       // optional map of category → percent
+```
+
+Entering a cost on a line suggests a price at that percent. The price is always editable. The line shows the margin and a gentle warning if it is priced at or below cost. A vendor or a category can override the 25% standard.
+
+**New old stock** stays in the regular catalog with `source: nos`. The catalog can be filtered by source. NOS items show a **Count not verified** marker until someone counts them (`countVerified: true`).
+
+**Sample seed.** The built-in catalog includes realistic outboard parts (Yamaha, Mercury, Suzuki, Honda, Sierra, LiquiMoly, NGK, and so on) with placeholder stock counts, costs, and prices, clearly marked as sample. These are not the shop's real numbers. A sample sales order `j-mixed` (J-10010) shows a salvaged line with no part number (vendor AOM Yard), a new-old-stock line, and a new line from Mesco, with prices suggested at 25%.
 
 ## Calendar
 

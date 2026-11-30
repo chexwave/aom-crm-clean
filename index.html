@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>American Outboard Motors — CRM</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230B1F3A' width='32' height='32' rx='6'/%3E%3Cpath fill='%23C41E3A' d='M0 24h32v8H0z'/%3E%3Cpath fill='%23fff' d='M16 7.2l1.54 3.12 3.45.5-2.5 2.43.59 3.44L16 15.05l-3.08 1.64.59-3.44-2.5-2.43 3.45-.5z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=cust2">
-<link rel="stylesheet" href="invoice-app.css?v=inv1">
-<link rel="stylesheet" href="profiles.css?v=cust2">
+  <link rel="stylesheet" href="styles.css?v=parts4">
+<link rel="stylesheet" href="invoice-app.css?v=parts4">
+<link rel="stylesheet" href="profiles.css?v=parts4">
+<link rel="stylesheet" href="inventory.css?v=parts4">
 </head>
 <body>
 <header>
-  <h1>American Outboard <span>CRM</span> <span id="appVersion" style="font-size:0.75rem;font-weight:600;margin-left:0.5rem">v10.1</span></h1>
+  <h1>American Outboard <span>CRM</span> <span id="appVersion" style="font-size:0.75rem;font-weight:600;margin-left:0.5rem">v11</span></h1>
   <div class="header-search">
     <input type="text" id="globalSearch" placeholder="Search customers, parts, work…" onkeyup="handleGlobalSearch(this.value)">
   </div>
@@ -106,12 +107,13 @@
   <button class="btn" style="display:block;width:100%;margin:0;background:#fff;color:#0B1F3A;border:none" onclick="show('newmotor');toggleAddMenu()">New Motor</button>
 </div>
 
-<script src="app.js?v=cust2"></script>
-<script src="pipeline.js?v=cust2"></script>
-<script src="work.js?v=cust2"></script>
-<script src="hub.js?v=cust2"></script>
-<script src="invoice.js?v=cust2"></script>
-<script src="profiles.js?v=cust2"></script>
+<script src="app.js?v=parts4"></script>
+<script src="pipeline.js?v=parts4"></script>
+<script src="work.js?v=parts4"></script>
+<script src="hub.js?v=parts4"></script>
+<script src="invoice.js?v=parts4"></script>
+<script src="profiles.js?v=parts4"></script>
+<script src="inventory.js?v=parts4"></script>
 <script>
 function toggleCategory(id) {
   const el = document.getElementById('cat-' + id);
@@ -137,7 +139,7 @@ window.setActiveNav = function(view) {
     board: 'board', job: 'board', new: 'board', review: 'board', 'invoice-doc': 'board', merge: 'board',
     archive: 'board', 'archive-doc': 'board',
     customers: 'customers', customer: 'customers', newcustomer: 'customers',
-    parts: 'parts', part: 'parts', newpart: 'parts',
+    parts: 'parts', part: 'parts', newpart: 'parts', vendor: 'parts', vendors: 'parts', newvendor: 'parts',
     calendar: 'calendar',
     tech: 'tech',
     shopchex: 'shopchex',

@@ -1261,7 +1261,7 @@ function renderJob(id) {
     </div>
     <div class="section">
       <h2>Parts</h2>
-      <div id="parts-lines">${(j.parts || []).map((l, i) => lineParts(j.id, i, l) + `<div class="part-flag">${partCheck(l, i)}</div>`).join("") || "<p class='muted-copy'>No parts yet.</p>"}</div>
+      <div id="parts-lines">${(j.parts || []).map((l, i) => `<div class="part-line-wrap">${lineParts(j.id, i, l)}<div class="part-flag">${partCheck(l, i)}</div></div>`).join("") || "<p class='muted-copy'>No parts yet.</p>"}</div>
       ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','parts')">+ Part</button>`}
       <div class="total">${money(partsTotal(j))}</div>
     </div>

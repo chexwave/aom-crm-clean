@@ -27,3 +27,28 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - `profiles.js` + `profiles.css` (loaded last in `index.html`, and in `invoice.html`). This is the only Customers list builder; the old ones in `app.js` and `pipeline.js` were removed.
 - Test script: `/workspace/aom/tools/crm_customers.py` (`--shots` writes `/workspace/aom/screens/crm-cust-*.png`).
 - Round 2: `tools/crm_customers.py` also tests engine hours, kicker, several contacts, and the three no-unit cases (record page + invoice.html). Screens: crm-cust-case-*.png.
+
+## Parts and inventory
+- `inventory.js` + `inventory.css` (loaded last in `index.html` and `inventory.js` in `invoice.html`). This is the Parts list, part detail, needs-ordering, and new-part builder; older renderers in `app.js` / `hub.js` are overridden.
+- Test script: `/workspace/aom/tools/crm_parts.py` (`--shots` writes `/workspace/aom/screens/crm-parts-*.png`).
+- Seed version flag `aom_parts_v` = 1. Stock counts, costs, and prices on the seeded catalog are sample placeholders.
+
+## Parts round 2 (vendors, source, markup)
+- Still in `inventory.js` + `inventory.css`. Vendors tab and vendor detail live on the Parts page (`show('vendor', id)`, `show('newvendor')`).
+- Vendors: `aom_vendors`. Suggested markup: `aom_parts_settings` (40% placeholder).
+- Job lines carry `source` (used / nos / new), `vendorId`, `cost`, `donorNote`. Used/salvaged lines are not listed as “not in catalog.”
+- Test script: `/workspace/aom/tools/crm_parts.py` (`--shots` also writes `/workspace/aom/screens/crm-parts2-*.png`).
+
+## Parts round 3 (25% markup, AOM Yard, NOS filter)
+- Shop standard markup is 25% (no longer labeled a placeholder). Per-vendor and per-category overrides stay. Settings still live on the Vendors tab.
+- Vendor **AOM Yard** (`v-aom-yard`) is for used/salvaged parts from donor motors. Used lines default to it. It never appears in Needs ordering and needs no part number. The donor motor note stays.
+- New old stock stays in the regular catalog with a source tag. The catalog filters by source. NOS parts show **Count not verified** until marked verified (or stock is adjusted).
+- Seed flag `aom_parts_v` = 3.
+- Test script: `/workspace/aom/tools/crm_parts.py` (`--shots` also writes `/workspace/aom/screens/crm-parts3-*.png`).
+
+## Parts round 4 (stock off the shelf at sales order)
+- A sales order deducts catalog part qty from `qtyOnHand` immediately (can go negative; shown as Short X). Receiving a vendor order adds the qty back. History records deducted / received / returned.
+- Move back to Quote, or removing or changing a line, puts stock back or adjusts it. Merged sales orders do not double-deduct. AOM Yard and salvaged lines with no catalog part do not touch stock.
+- Bin is an optional free-text Location field (the shop does not use formal bin numbers). Anyone can adjust a count if they type a reason.
+- Seed flag `aom_parts_v` = 4.
+- Test script: `/workspace/aom/tools/crm_parts.py` (`--shots` also writes `/workspace/aom/screens/crm-parts4-*.png`).
