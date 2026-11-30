@@ -209,16 +209,26 @@ function renderPrintableInvoice(j, opts) {
   const boatName = (b && [b.year, b.brand, b.model].filter(Boolean).join(" ")) || j.boat || "";
   const motorName = (mo && [mo.year, mo.brand, mo.model].filter(Boolean).join(" ")) || j.motor || "";
   const serial = (mo && mo.sn) || j.sn || "";
-  const engineHours = j.engineHours || j.motorHours || (mo && (mo.hours || mo.engineHours)) || "";
+  const engineHours = j.engineHours || j.motorHours || (mo && !Array.isArray(mo.hours) && (mo.hours || mo.engineHours)) || "";
   const vessel = [
     invRow("Boat", esc(boatName) + (b && b.size ? ` <em class="pinv-soft">· ${esc(b.size)}</em>` : "")),
-    b && b.hullNumber ? invRow("Hull ID", `<span class="pinv-mono">${esc(b.hullNumber)}</span>`) : "",
+    b && b.hullNumber ? invRow("Hull ID", `<span class="pinv-mono">${esc(b.hullNumber)}</span>${/^aom-hull/i.test(b.hullNumber) ? ' <em class="pinv-soft">(temporary)</em>' : ""}`) : "",
+    (typeof invRecordMotorList === "function" && invRecordMotorList(j).length > 1)
+      ? invRecordMotorList(j).map(x => invRow((x.position || "Motor") + " motor",
+          esc([x.year, x.brand, x.model].filter(Boolean).join(" ")) + (x.hp ? ` <em class="pinv-soft">· ${esc(x.hp + " hp")}</em>` : "") +
+          `<br><span class="pinv-mono">${esc(x.sn ? "SN " + x.sn : "")}</span>${x.sn && /^(temp-sn|aom-temp)/i.test(x.sn) ? ' <em class="pinv-soft">(temp)</em>' : ""}` +
+          (x.hours !== "" && x.hours != null ? ` <em class="pinv-soft">· ${esc(Number(x.hours).toLocaleString("en-US"))} hrs</em>` : ""))).join("")
+      : [
     invRow("Motor", esc(motorName) + (mo && (mo.hp || mo.setup) ? ` <em class="pinv-soft">· ${esc([mo.hp ? mo.hp + " hp" : "", mo.setup && mo.setup !== "Single" ? mo.setup.toLowerCase() : ""].filter(Boolean).join(" "))}</em>` : "")),
-    serial ? invRow("Serial #", `<span class="pinv-mono">${esc(serial)}</span>${/^temp-sn/i.test(serial) ? ' <em class="pinv-soft">(temporary)</em>' : ""}`) : "",
-    j.family ? invRow("Engine family", `<span class="pinv-mono">${esc(j.family)}</span>`) : "",
+    serial ? invRow("Serial #", `<span class="pinv-mono">${esc(serial)}</span>${/^(temp-sn|aom-temp)/i.test(serial) ? ' <em class="pinv-soft">(temporary)</em>' : ""}`) : "",
+    (mo && mo.family) || j.family ? invRow("Engine family", `<span class="pinv-mono">${esc((mo && mo.family) || j.family)}</span>`) : "",
     j.year && !(mo && mo.year) ? invRow("Built", esc(j.year)) : "",
     engineHours ? invRow("Engine hours", esc(engineHours)) : ""
-  ].join("") || `<p class="pinv-soft">No boat or motor on this record.</p>`;
+      ].join("")
+  ].join("");
+  const invMotorCount = (typeof invRecordMotorList === "function") ? invRecordMotorList(j).length : (motorName ? 1 : 0);
+  const hasBoatInv = !!boatName, hasMotorInv = invMotorCount > 0 || !!motorName;
+  const vesselTitle = hasBoatInv && hasMotorInv ? (invMotorCount > 1 ? "Boat and motors" : "Boat and motor") : (hasBoatInv ? "Boat" : "Motor");
 
   // Service details
   const tsDates = m.ts.map(t => t.date).filter(Boolean);
@@ -380,7 +390,7 @@ function renderPrintableInvoice(j, opts) {
       ${invCell("Quote #", esc(m.quoteNumber))}
     </div>
 
-    <div class="pinv-boxes">
+    <div class="pinv-boxes${vessel ? "" : " pinv-boxes-2"}">
       <section class="pinv-box">
         <h3>Bill to</h3>
         <p class="pinv-billname">${esc(j.customerName || c.name || "")}</p>
@@ -388,10 +398,10 @@ function renderPrintableInvoice(j, opts) {
         ${c.phone ? `<p class="pinv-contact"><span>Phone</span>${esc(c.phone)}</p>` : ""}
         ${c.email ? `<p class="pinv-contact"><span>Email</span>${esc(c.email)}</p>` : ""}
       </section>
-      <section class="pinv-box">
-        <h3>Boat and motor</h3>
+      ${vessel ? `<section class="pinv-box">
+        <h3>${vesselTitle}</h3>
         ${vessel}
-      </section>
+      </section>` : ""}
       <section class="pinv-box">
         <h3>Service details</h3>
         ${service}

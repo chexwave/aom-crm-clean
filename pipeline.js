@@ -8,7 +8,7 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
 }
 function nowISO() { return new Date().toISOString(); }
-function todayISO() { return new Date().toISOString().slice(0, 10); }
+function todayISO() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function fmtWhen(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -1359,7 +1359,7 @@ function reviewBody(j, heading, opts) {
   return `
   <div class="section">
     <p class="muted-copy">${heading}</p>
-    <p><strong>${esc(j.customerName || "")}</strong> · ${esc(j.boat || "")} · ${esc(j.motor || "")}<br>
+    <p><strong>${esc(j.customerName || "")}</strong>${[j.boat, j.motor].filter(Boolean).map(x => " · " + esc(x)).join("")}<br>
     Punch ID ${esc(punchLabel(j))} · Assigned ${esc(j.assignedTo || "—")} · ${j.schedule && j.schedule.start ? esc(fmtWhen(j.schedule.start)) : "Not scheduled"}</p>
     ${laborBillingTable(j, editable)}
     <h3 class="hub-subhead">Services and parts</h3>
@@ -1429,8 +1429,8 @@ function invoiceInnerHtml(j) {
       </div>
       <div>
         <h4>Work</h4>
-        Boat: ${esc(j.boat || "—")}<br>
-        Motor: ${esc(j.motor || "—")}<br>
+        ${j.boat ? `Boat: ${esc(j.boat)}<br>` : ""}
+        ${j.motor ? `Motor: ${esc(j.motor)}<br>` : ""}
         Punch ID: ${esc(punchLabel(j))}<br>
         Record: ${esc(jobLabel(j))}
       </div>
@@ -1482,7 +1482,7 @@ function renderArchiveDoc(id) {
     </div>
   </div>
   <div class="section">
-    <p>${stageBadge(j)} · ${esc(j.customerName || "")} · ${esc(j.boat || "")} · ${esc(j.motor || "")} · Total ${money(jobAmount(j))} · Collected ${money(moneyCollected(j))}</p>
+    <p>${stageBadge(j)} · ${esc(j.customerName || "")}${[j.boat, j.motor].filter(Boolean).map(x => " · " + esc(x)).join("")} · Total ${money(jobAmount(j))} · Collected ${money(moneyCollected(j))}</p>
     <p class="muted-copy">This is the bundled file: lines, approvals, deposits, payments, timesheets, merges, and the full history.</p>
   </div>
   ${reviewBody(j, "Full history from the original estimate through payment and archive.")}`;
@@ -1599,69 +1599,7 @@ function createQuote(e) {
   show("job", job.id);
 }
 
-renderCustomer = (function(orig) {
-  return function(id) {
-    const html = orig(id);
-    const c = customers.find(x => x.id === id);
-    if (!c) return html;
-    const bal = formatBalance(customerBalance(c.id));
-    const related = jobs.filter(j => j.customerId === c.id);
-    const docs = related.map(j => `<div style="padding:0.3rem 0;border-bottom:1px solid #ddd;cursor:pointer" onclick="show('${docStage(j) === "Archive" ? "archive-doc" : "job"}','${j.id}')">
-      ${esc(j.boat || "Work")} · ${esc(j.motor || "")} · <span class="id-badge">${esc(jobLabel(j))}</span> · ${esc(subState(j))} · ${esc(j.received || "")} · ${money(jobAmount(j))}
-    </div>`).join("") || "<p>No estimates, quotes, or sales orders yet.</p>";
-    const hero = `<div class="balance-hero ${bal.cls}" data-testid="customer-balance">
-      <span class="kpi-label">Customer balance</span>
-      <strong>${bal.text}</strong>
-      <span class="kpi-note">${bal.hint}. Invoices add what is owed (shown as a negative balance). Deposits and payments count toward that amount. A settled account is $0.00; a credit is a positive number.</span>
-    </div>`;
-    let out = html.replace("<div class=\"section\">\n    <h2>Contact</h2>", hero + "<div class=\"section\">\n    <h2>Contact</h2>");
-    if (out === html) out = html.replace("<div class=\"section\">\n  <h2>Contact</h2>", hero + "<div class=\"section\">\n  <h2>Contact</h2>");
-    out = out.replace(/<div class="section">\s*<h2>Jobs[\s\S]*$/, `<div class="section"><h2>Work (${related.length})</h2>${docs}</div>`);
-    return out;
-  };
-})(renderCustomer);
-
-function renderCustomers() {
-  const head = `
-  <div class="page-head">
-    <h2>Customers</h2>
-    <button class="btn" onclick="show('newcustomer')">+ New Customer</button>
-  </div>`;
-  if (!customers.length) return head + `<div class="section"><h2>No customers yet</h2><p>Create an estimate or add a customer to get started.</p></div>`;
-  return `
-  ${head}
-  <div style="margin-bottom:0.4rem">
-    <input id="custQuickSearch" placeholder="Search customers..." oninput="filterCustomers(this.value)" style="width:100%;max-width:360px">
-  </div>
-  <div style="overflow-x:auto">
-    <table class="data-table" id="custTable">
-      <thead>
-        <tr>
-          <th onclick="sortTable('custTable', 0)" style="cursor:pointer">Cust # <span class="th-icon"></span></th>
-          <th onclick="sortTable('custTable', 1)" style="cursor:pointer">Name <span class="th-icon"></span></th>
-          <th onclick="sortTable('custTable', 2)" style="cursor:pointer">Phone <span class="th-icon"></span></th>
-          <th onclick="sortTable('custTable', 3)" style="cursor:pointer">Email <span class="th-icon"></span></th>
-          <th onclick="sortTable('custTable', 4)" style="cursor:pointer">Work <span class="th-icon"></span></th>
-          <th onclick="sortTable('custTable', 5)" style="cursor:pointer">Balance <span class="th-icon"></span></th>
-        </tr>
-      </thead>
-      <tbody>
-        ${customers.map(c => {
-          const jobCount = jobs.filter(j => j.customerId === c.id).length;
-          const bal = formatBalance(customerBalance(c.id));
-          return `<tr data-search="${esc((c.customerNumber+" "+c.name+" "+c.phone+" "+c.email+" "+(c.address||"")).toLowerCase())}" onclick="show('customer','${c.id}')">
-            <td style="font-weight:700">${esc(c.customerNumber || "—")}</td>
-            <td style="font-weight:700">${esc(c.name || "—")}</td>
-            <td>${esc(c.phone || "—")}</td>
-            <td>${esc(c.email || "—")}</td>
-            <td>${jobCount}</td>
-            <td class="${bal.cls}">${bal.text}</td>
-          </tr>`;
-        }).join("")}
-      </tbody>
-    </table>
-  </div>`;
-}
+// The Customers list and customer profile now live in profiles.js (one builder).
 
 function printInvoice(id) {
   show("invoice-doc", id);

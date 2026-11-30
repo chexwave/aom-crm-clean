@@ -118,7 +118,7 @@ function renderBoard() {
         <span class="meta">Punch ID ${esc(punchLabel(j))}</span>
       </td>
       <td>${esc(j.customerName || "No customer yet")}</td>
-      <td>${esc(j.boat || "—")}<div class="meta">${esc(j.motor || "No motor yet")}</div></td>
+      <td>${j.boat || j.motor ? `${esc(j.boat || "Motor only")}<div class="meta">${esc(j.motor || "No motor")}</div>` : `<span class="meta">No boat or motor</span>`}</td>
       <td><span class="sub-badge">${esc(sub)}</span></td>
       <td>${esc(j.assignedTo || "—")}</td>
       <td>${esc(sched)}</td>
@@ -496,19 +496,17 @@ function renderJob(id) {
 
   const summaryCard = `
     <div class="section work-summary" id="summary-section">
-      <h2>Customer, boat, and motor</h2>
+      <h2>${typeof recordUnitTitle === "function" ? recordUnitTitle(j) : "Customer, boat, and motor"}</h2>
       <dl class="summary-dl">
         <div><dt>Customer</dt><dd>${j.customerId ? `<a href="#" onclick="show('customer','${j.customerId}');return false">${esc(j.customerName)}</a>` : esc(j.customerName || "No customer yet")}${j.customerNumber ? `<span class="meta"> · # ${esc(j.customerNumber)}</span>` : ""}</dd></div>
         ${bal && j.customerId ? `<div><dt>Customer balance</dt><dd><span class="${bal.cls}">${bal.text}</span> <span class="meta">${esc(bal.hint)}</span></dd></div>` : ""}
-        <div><dt>Boat</dt><dd>${esc(j.boat || "No boat yet")}${j.year ? " · " + esc(j.year) : ""}</dd></div>
-        <div><dt>Motor</dt><dd>${esc(j.motor || "No motor yet")}</dd></div>
-        ${j.sn ? `<div><dt>Serial number</dt><dd>${esc(j.sn)}</dd></div>` : ""}
-        ${j.family ? `<div><dt>Family</dt><dd>${esc(j.family)}</dd></div>` : ""}
+        ${typeof recordUnitRows === "function" ? recordUnitRows(j) : `<div><dt>Boat</dt><dd>${esc(j.boat || "No boat yet")}</dd></div><div><dt>Motor</dt><dd>${esc(j.motor || "No motor yet")}</dd></div>`}
         <div><dt>Received</dt><dd>${esc(fmtDate(j.received))}</dd></div>
         <div><dt>Punch ID</dt><dd><strong>${esc(punchLabel(j))}</strong></dd></div>
         ${(j.workGroups || []).length ? `<div><dt>Work</dt><dd>${esc((j.workGroups || []).join(", "))}</dd></div>` : ""}
         ${j.note ? `<div><dt>Note</dt><dd>${esc(j.note)}</dd></div>` : ""}
       </dl>
+      ${typeof recordUnitEditor === "function" ? recordUnitEditor(j) : ""}
       ${attachCustomer}
     </div>`;
 
@@ -520,7 +518,7 @@ function renderJob(id) {
       <div>
         <button type="button" class="back-link" onclick="show('board')">Back to Work list</button>
         <p class="crumb"><a href="#" onclick="show('home');return false">Shop Hub</a> / <a href="#" onclick="show('board');return false">Work</a> / ${esc(jobLabel(j))}</p>
-        <h2>${esc(j.customerName || "No customer yet")} — ${esc(j.boat || "No boat yet")} <span class="id-badge">${esc(jobLabel(j))}</span></h2>
+        <h2>${esc(j.customerName || "No customer yet")}${j.boat || j.motor ? " — " + esc(j.boat || j.motor) : ""} <span class="id-badge">${esc(jobLabel(j))}</span></h2>
         <div class="meta">${stageBadge(j)} · ${moneyLine}</div>
         ${toolBtns.length ? `<div class="record-tools">${toolBtns.join("")}</div>` : ""}
       </div>
@@ -1013,9 +1011,8 @@ renderNew = function() {
     <form id="newEstimateForm" class="new-est-form" onsubmit="createQuote(event)" data-testid="new-estimate">
       <input type="hidden" name="existingId" id="existingCustomerId">
       <input type="hidden" name="boatId" id="estBoatId">
-      <input type="hidden" name="motorId" id="estMotorId">
       <div class="section" id="summary-section">
-        <h2>Customer, boat, and motor</h2>
+        <h2>Customer, boat, and motors</h2>
         <div class="form-grid est-pickers">
           <div class="picker" style="grid-column:1/-1">
             <label>Customer</label>
@@ -1028,32 +1025,7 @@ renderNew = function() {
               <div><label>Email</label><input name="email"></div>
             </div>
           </div>
-          <div class="est-pair">
-            <div class="picker">
-              <label>Boat</label>
-              <input id="estBoatSearch" type="search" placeholder="Search or type a boat name" onfocus="searchEstBoat(this.value)" oninput="searchEstBoat(this.value); document.querySelector('#newEstimateForm [name=boat]').value = this.value; document.getElementById('estBoatId').value='';">
-              <input type="hidden" name="boat">
-              <div id="estBoatResults" class="pick-list"></div>
-              <label>Year</label>
-              <input name="year" placeholder="Optional">
-            </div>
-            <div class="picker">
-              <label>Motor</label>
-              <input id="estMotorSearch" type="search" placeholder="Search or type a motor" onfocus="searchEstMotor(this.value)" oninput="searchEstMotor(this.value); document.querySelector('#newEstimateForm [name=motor]').value = this.value; document.getElementById('estMotorId').value='';">
-              <input type="hidden" name="motor">
-              <div id="estMotorResults" class="pick-list"></div>
-              <div class="est-pair" style="margin-top:0.15rem">
-                <div>
-                  <label>Serial number</label>
-                  <input name="sn" placeholder="Optional">
-                </div>
-                <div>
-                  <label>Family</label>
-                  <input name="family" placeholder="Optional">
-                </div>
-              </div>
-            </div>
-          </div>
+          <div style="grid-column:1/-1" id="estUnitPicker">${typeof estUnitPickerHTML === "function" ? estUnitPickerHTML() : ""}</div>
         </div>
       </div>
       <div class="section" id="lines-section">

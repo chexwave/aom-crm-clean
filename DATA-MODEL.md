@@ -88,9 +88,65 @@ A customer may start added work as a **separate quote**. That quote still needs 
 
 `assignedTo` and `schedule.start` are the fields ShopChex should read to place work on the yard and on the calendar. The CRM is the source of truth for the document; ShopChex displays it. Technician roster: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**.
 
-## Customers, boats, motors, parts
+## Customers, boats, and motors (profiles, added Nov 29, 2026)
 
-Unchanged collections, still in `aom_customers`, `aom_boats`, `aom_motors`, `aom_parts`. A customer’s **balance** is computed from their invoices and all deposits/payments, not stored as a separate ledger (a later shared file can add one).
+**Core rule.** Customers, boats, and motors are independent profiles. A record (estimate → archive) points at them by ID. Profiles can be attached and detached, and every change is dated and kept. **Nothing is deleted** — boats and motors are marked Sold or Retired instead. Code: `profiles.js`, `profiles.css`. Storage: `aom_customers`, `aom_boats`, `aom_motors` (plus `aom_profiles_v` = migration version).
+
+### Customer (`aom_customers`)
+```
+id, customerNumber (C-10001, C-10002 … in order), name, phone, email, address,
+notes, created, log[] {at, event, detail, by}
+```
+Balance is **calculated**, never stored: invoices count against it (negative = owes AOM), deposits before an invoice show as a credit, $0.00 = settled. Boats and motors are found by `currentCustomerId` on the boat/motor, not stored on the customer.
+
+### Boat (`aom_boats`)
+```
+id, name, year, brand, model, size, keysCode, location, trailerStatus, hullNumber, notes,
+currentCustomerId (or null),
+status: Active | Sold | Retired, statusDate, statusNote,
+owners[]  {customerId, from, to, reason, endReason}   // dated ownership history ("to" blank = current)
+history[] customer ids (older field, kept for compatibility)
+log[]     {at, event, detail, by}
+```
+- **Hull number:** unique (compared ignoring case, spaces, dashes). A boat with no hull or registration number gets `AOM-HULL-#####` and shows a "Temporary hull #" flag. Typing the real number later replaces the temp, logs it, and updates saved copies on records. History stays.
+- A boat's motors are **not** stored on the boat; each motor points at its boat.
+
+### Motor (`aom_motors`)
+```
+id, year, brand, model, hp, type: Outboard | IO | Inboard, prop: RH | LH,
+setup: Single | Twin | Triple | Quad | Penta  (Single default; updates from the count of active motors on the boat),
+position: Single | Port | Starboard | Center | Port outer | Port inner | Starboard inner | Starboard outer ("" when loose),
+sn, family, notes,
+currentCustomerId (or null), currentBoatId (or null = loose motor),
+status: Active | Sold | Retired, statusDate, statusNote,
+owners[]   {customerId, from, to, reason, endReason}
+installs[] {boatId, position, from, to, reason, endReason}   // every boat it has been on
+hours[]    {date, hours, source (Drop-off | Entered | Repower …), recordId, note}
+history[]  customer ids (compatibility), log[]
+```
+- **Serial number:** unique (same comparison). Blank = `AOM-TEMP-#####` with a "Temporary serial" flag. A duplicate shows the motor on file, its owners, last hours, and its service history, so the shop knows this exact engine was worked on before. The shop uses the motor on file; a second copy is not created.
+- A motor on a boat takes the boat's owner. A loose motor keeps its own owner.
+
+### Attach, detach, transfer
+- Boat ↔ customer: attach, detach (no owner), **transfer to new owner** (motors go with the boat), mark sold (to a customer = transfer; otherwise status Sold, owner entry closed), retire, put back in service.
+- Motor ↔ boat: put on a boat (with position; a taken position is refused), move to another boat, take off a boat (becomes loose). Motor ↔ customer: attach, detach, transfer, sold, retired.
+- **Old records stay with the customer who owned the boat at the time.** The boat's and motor's service history follows the profile to the new owner.
+
+### On records (estimate → archive)
+```
+boatId            // one boat (optional)
+motorIds[]        // one or more motors (twins, triples…); motorId = motorIds[0] for older code
+intakeHours[]     {motorId, hours}   // hour meter at drop-off; also written to motor.hours[]
+unitSnapshot      {takenAt, boat {...}, motors [{id, position, sn, hours, ...}]}
+boat, motor, sn   // display text, kept in sync from the profiles
+```
+- **Snapshot:** when a quote becomes a sales order, a copy of the boat and motor details is saved on the record. The record page and the invoice read the copy from then on, so a later repower, sale, or edit does not change old work. Records that were already sales orders or later when this shipped got a copy from the profiles (`unitSnapshot.backfilled = true`).
+- New Estimate picks customer → that customer's active boats → motors on that boat (all checked) plus their loose motors, with an hours box per motor. New boats/motors can be added right there; a matching hull/serial uses the one on file.
+- Service history = records whose `boatId` / `motorIds` point at the profile.
+
+## Parts
+
+Still in `aom_parts`.
 
 
 ## Inventory (parts catalog)
@@ -141,7 +197,15 @@ Official manufacturer home pages may be seeded when they have been checked. Cate
 - Optional fields the invoice reads (all optional; nothing breaks if missing):
   - `labor[].tech` — technician for one labor line (defaults to `assignedTo`)
   - `invoiceNotes` — "Notes for the customer" typed in the print view (saved to that record only, with a history entry)
-  - `boatId`, `motorId` — used to pull year, make, model, length, hull ID, horsepower, and serial number; falls back to matching the boat/motor name
-  - `engineHours` (on the record) or `hours` / `engineHours` (on the motor) — shown only when present
+  - `boatId`, `motorIds` / `unitSnapshot` — the invoice prints the saved copy (or the live profile before a sales order). Twins and more print one row per motor (position, model, serial, hours)
+  - `engineHours` (on the record) — shown only when present; per-motor hours come from `intakeHours` / the snapshot
 - Company profile (`aom_company`) fields the invoice reads: `businessName`, `address`, `phone`, `email`, `website`, `hours` (each hidden when blank), `invoiceTerms` (one term per line; blank = standard wording), `paymentTerms` (label, default "Due on receipt"), `paymentTermsDays` (sets the due date; default = invoice date).
 - Sales tax: no tax setting exists yet, so every invoice shows "Sales tax (none applied) $0.00" and totals match the CRM exactly.
+
+### Round 2 additions (Nov 29, 2026)
+- **Kicker / trolling motors:** `motor.position` can be `Kicker` or `Trolling motor`. These are listed on their own and do NOT count toward Single/Twin/Triple (`mainMotorsOn`, `setupLabel` → e.g. "Twin + kicker"). New Estimate leaves them unchecked by default.
+- **Several contacts:** `customer.phones[]`, `customer.emails[]`, `customer.addresses[]`, each `{ label, value, primary }`. `customer.phone/email/address` always mirror the primary one (the invoice reads these).
+- **Engine hours:** `motor.hours[]` = `{ date, hours, source, recordId, by, note }`. Latest hours = newest reading. Hours since last service = latest − hours at the last finished record (stage Invoice or later).
+- **Records with no unit:** `boatId: ""` and `motorIds: []` is valid (parts or counter work). A boat with zero motors and a loose motor with no boat are valid too. Record pages show one plain line; the invoice leaves out the Boat/Motor box entirely, or titles it "Boat" or "Motor" as fits.
+- **Privacy:** past jobs from earlier owners show only inside the CRM. Invoices print only that record's own data.
+- Seed version flag `aom_profiles_v` = 2.

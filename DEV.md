@@ -22,3 +22,8 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - `invoice.html` + `invoice.css` = the dedicated print view (no app chrome or wallpaper). `invoice.js` holds the renderer and is also loaded by `index.html` for the buttons and the embedded Invoice document page (`invoice-app.css`).
 - Fonts: Barlow Condensed (headings) and IBM Plex Mono (part and serial numbers), both SIL Open Font License, subset to Latin in `fonts/`.
 - Test script: `/workspace/aom/tools/crm_invoice.py` (screenshots, PDFs, page PNGs into `/workspace/aom/screens/`).
+
+## Customers, boats, motors
+- `profiles.js` + `profiles.css` (loaded last in `index.html`, and in `invoice.html`). This is the only Customers list builder; the old ones in `app.js` and `pipeline.js` were removed.
+- Test script: `/workspace/aom/tools/crm_customers.py` (`--shots` writes `/workspace/aom/screens/crm-cust-*.png`).
+- Round 2: `tools/crm_customers.py` also tests engine hours, kicker, several contacts, and the three no-unit cases (record page + invoice.html). Screens: crm-cust-case-*.png.
