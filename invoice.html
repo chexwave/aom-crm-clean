@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice — American Outboard Motors</title>
+<link rel="stylesheet" href="invoice.css?v=inv1">
+<style>
+  @page {
+    size: Letter;
+    margin: 0.4in 0.5in 0.5in;
+    @bottom-left { content: "American Outboard Motors · 12611 Ocean Gateway, Cordova, MD 21625"; font-family: "Plus Jakarta Sans", Arial, sans-serif; font-size: 7pt; color: #5D6273; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Barlow Condensed", Arial, sans-serif; font-weight: 700; font-size: 8.5pt; letter-spacing: 0.08em; color: #3C3B6E; }
+    @top-left { font-family: "Barlow Condensed", Arial, sans-serif; font-weight: 700; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: #3C3B6E; }
+  }
+  html, body { margin: 0; padding: 0; }
+  body.pinv-print-view {
+    background: #DDE2EC radial-gradient(ellipse at top, #EEF1F7 0%, #D6DCE7 70%) fixed;
+    font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+    color: #1B1E2B;
+  }
+  #app { display: none !important; }
+  .pinv-toolbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 24px; background: #3C3B6E; color: #fff;
+    border-bottom: 4px solid #B22234; box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+  }
+  .pinv-toolbar .tb-title { font-family: "Barlow Condensed", Arial, sans-serif; font-weight: 800; font-size: 20px; letter-spacing: 0.06em; text-transform: uppercase; margin-right: auto; }
+  .pinv-toolbar .tb-title small { display: block; font-family: "Plus Jakarta Sans", Arial, sans-serif; font-weight: 500; font-size: 12px; letter-spacing: 0; text-transform: none; opacity: 0.8; }
+  .pinv-toolbar button {
+    font: 700 14px "Plus Jakarta Sans", Arial, sans-serif; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+    border: 1.5px solid rgba(255,255,255,0.55); background: transparent; color: #fff;
+  }
+  .pinv-toolbar button.primary { background: #B22234; border-color: #B22234; box-shadow: 0 2px 0 #8E1B29; }
+  .pinv-toolbar button.light { background: #fff; color: #3C3B6E; border-color: #fff; }
+  .pinv-toolbar button:hover { filter: brightness(1.08); }
+  .pinv-hint { max-width: 8.5in; margin: 14px auto 0; font-size: 12.5px; color: #3E4357; text-align: center; }
+  #pinv-root { padding: 14px 0 48px; }
+  #pinv-root .pinv { box-shadow: 0 14px 40px rgba(11,31,58,0.24), 0 1px 3px rgba(11,31,58,0.2); }
+  .pinv-missing { max-width: 520px; margin: 80px auto; background: #fff; padding: 32px; border-radius: 12px; text-align: center; }
+  body.pinv-embed { background: transparent; }
+  body.pinv-embed .pinv-toolbar, body.pinv-embed .pinv-hint { display: none; }
+  body.pinv-embed #pinv-root { padding: 8px 24px 28px; }
+  @media print {
+    body.pinv-print-view { background: #fff !important; }
+    .pinv-toolbar, .pinv-hint, .no-print { display: none !important; }
+    #pinv-root { padding: 0; }
+    #pinv-root .pinv { width: auto; min-height: 0; padding: 0; margin: 0; box-shadow: none; overflow: visible; }
+    #pinv-root .pinv-foot { display: none; }
+    body.pinv-editing .pinv-editable { background: none; box-shadow: none; padding: 0; }
+  }
+  @media screen { #pinv-root .pinv { zoom: var(--pinv-zoom, 1); } }
+  @media screen and (max-width: 860px) {
+    #pinv-root { padding: 10px 0 32px; }
+    .pinv-toolbar { padding: 8px 10px; gap: 6px; }
+    .pinv-toolbar .tb-title { flex-basis: 100%; font-size: 17px; }
+    .pinv-toolbar button { padding: 8px 10px; font-size: 13px; }
+    .pinv-hint { padding: 0 12px; }
+  }
+</style>
+</head>
+<body class="pinv-print-view" data-view="print">
+<div class="pinv-toolbar">
+  <div class="tb-title"><span id="pinv-toolbar-title">Invoice</span><small>American Outboard Motors · print view</small></div>
+  <button type="button" id="pinv-back">Back to CRM</button>
+  <button type="button" id="pinv-edit" onclick="invToggleEdit()">Edit notes and terms</button>
+  <button type="button" class="light" onclick="invResetTerms()">Standard terms</button>
+  <button type="button" class="primary" data-testid="do-print" onclick="window.print()">Print / Save as PDF</button>
+</div>
+<p class="pinv-hint">Letter size. To make a PDF, choose <strong>Save as PDF</strong> as the printer. Turn on <strong>Background graphics</strong> and turn off <strong>Headers and footers</strong> for the cleanest copy.</p>
+<div id="pinv-root"></div>
+<main id="app" hidden></main>
+<script src="app.js?v=work4"></script>
+<script src="pipeline.js?v=work4"></script>
+<script src="work.js?v=work4"></script>
+<script src="hub.js?v=work4"></script>
+<script src="invoice.js?v=inv1"></script>
+<script>
+  (function fitSheet() {
+    const set = () => {
+      const w = document.documentElement.clientWidth;
+      const sheet = 816; // 8.5in at 96 dpi
+      document.documentElement.style.setProperty("--pinv-zoom", w < sheet + 40 ? String(Math.max(0.3, (w - 16) / sheet)) : "1");
+    };
+    set();
+    window.addEventListener("resize", set);
+  })();
+</script>
+</body>
+</html>

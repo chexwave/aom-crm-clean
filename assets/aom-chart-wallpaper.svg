@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" width="1600" height="1000">
+  <title>American Outboard Motors — nautical chart wallpaper</title>
+  <defs>
+    <pattern id="chart-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M80 0H0V80" fill="none" stroke="#0B1F3A" stroke-width="0.8" opacity="0.28"/>
+    </pattern>
+    <pattern id="chart-fine" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" fill="none" stroke="#1A56A0" stroke-width="0.4" opacity="0.16"/>
+    </pattern>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D5DEEA"/>
+      <stop offset="0.55" stop-color="#CDD8E6"/>
+      <stop offset="1" stop-color="#C5D2E2"/>
+    </linearGradient>
+    <radialGradient id="sonar-fade" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#1A56A0" stop-opacity="0.22"/>
+      <stop offset="0.7" stop-color="#0B1F3A" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#0B1F3A" stop-opacity="0"/>
+    </radialGradient>
+    <polygon id="us-flag-star" fill="#FFFFFF" points="0.0000,-4.3120 0.9681,-1.3325 4.1010,-1.3325 1.5664,0.5090 2.5345,3.4885 0.0000,1.6470 -2.5345,3.4885 -1.5664,0.5090 -4.1010,-1.3325 -0.9681,-1.3325"/>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#paper)"/>
+  <rect width="1600" height="1000" fill="url(#chart-grid)"/>
+  <rect width="1600" height="1000" fill="url(#chart-fine)"/>
+
+  <!-- US flag, EO 10834 proportions, scaled to the open title-row area right of Shop Hub -->
+  <g id="us-flag" opacity="0.64" transform="translate(1382,83) scale(0.5857142857142857)">
+    <rect x="0" y="0.000000" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="10.769231" width="266.0" height="10.769231" fill="#FFFFFF"/>
+    <rect x="0" y="21.538462" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="32.307692" width="266.0" height="10.769231" fill="#FFFFFF"/>
+    <rect x="0" y="43.076923" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="53.846154" width="266.0" height="10.769231" fill="#FFFFFF"/>
+    <rect x="0" y="64.615385" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="75.384615" width="266.0" height="10.769231" fill="#FFFFFF"/>
+    <rect x="0" y="86.153846" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="96.923077" width="266.0" height="10.769231" fill="#FFFFFF"/>
+    <rect x="0" y="107.692308" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="118.461538" width="266.0" height="10.769231" fill="#FFFFFF"/>
+    <rect x="0" y="129.230769" width="266.0" height="10.769231" fill="#B22234"/>
+    <rect x="0" y="0" width="106.40" height="75.384615" fill="#3C3B6E"/>
+    <use href="#us-flag-star" x="8.8667" y="7.5385"/>
+    <use href="#us-flag-star" x="26.6000" y="7.5385"/>
+    <use href="#us-flag-star" x="44.3333" y="7.5385"/>
+    <use href="#us-flag-star" x="62.0667" y="7.5385"/>
+    <use href="#us-flag-star" x="79.8000" y="7.5385"/>
+    <use href="#us-flag-star" x="97.5333" y="7.5385"/>
+    <use href="#us-flag-star" x="17.7333" y="15.0769"/>
+    <use href="#us-flag-star" x="35.4667" y="15.0769"/>
+    <use href="#us-flag-star" x="53.2000" y="15.0769"/>
+    <use href="#us-flag-star" x="70.9333" y="15.0769"/>
+    <use href="#us-flag-star" x="88.6667" y="15.0769"/>
+    <use href="#us-flag-star" x="8.8667" y="22.6154"/>
+    <use href="#us-flag-star" x="26.6000" y="22.6154"/>
+    <use href="#us-flag-star" x="44.3333" y="22.6154"/>
+    <use href="#us-flag-star" x="62.0667" y="22.6154"/>
+    <use href="#us-flag-star" x="79.8000" y="22.6154"/>
+    <use href="#us-flag-star" x="97.5333" y="22.6154"/>
+    <use href="#us-flag-star" x="17.7333" y="30.1538"/>
+    <use href="#us-flag-star" x="35.4667" y="30.1538"/>
+    <use href="#us-flag-star" x="53.2000" y="30.1538"/>
+    <use href="#us-flag-star" x="70.9333" y="30.1538"/>
+    <use href="#us-flag-star" x="88.6667" y="30.1538"/>
+    <use href="#us-flag-star" x="8.8667" y="37.6923"/>
+    <use href="#us-flag-star" x="26.6000" y="37.6923"/>
+    <use href="#us-flag-star" x="44.3333" y="37.6923"/>
+    <use href="#us-flag-star" x="62.0667" y="37.6923"/>
+    <use href="#us-flag-star" x="79.8000" y="37.6923"/>
+    <use href="#us-flag-star" x="97.5333" y="37.6923"/>
+    <use href="#us-flag-star" x="17.7333" y="45.2308"/>
+    <use href="#us-flag-star" x="35.4667" y="45.2308"/>
+    <use href="#us-flag-star" x="53.2000" y="45.2308"/>
+    <use href="#us-flag-star" x="70.9333" y="45.2308"/>
+    <use href="#us-flag-star" x="88.6667" y="45.2308"/>
+    <use href="#us-flag-star" x="8.8667" y="52.7692"/>
+    <use href="#us-flag-star" x="26.6000" y="52.7692"/>
+    <use href="#us-flag-star" x="44.3333" y="52.7692"/>
+    <use href="#us-flag-star" x="62.0667" y="52.7692"/>
+    <use href="#us-flag-star" x="79.8000" y="52.7692"/>
+    <use href="#us-flag-star" x="97.5333" y="52.7692"/>
+    <use href="#us-flag-star" x="17.7333" y="60.3077"/>
+    <use href="#us-flag-star" x="35.4667" y="60.3077"/>
+    <use href="#us-flag-star" x="53.2000" y="60.3077"/>
+    <use href="#us-flag-star" x="70.9333" y="60.3077"/>
+    <use href="#us-flag-star" x="88.6667" y="60.3077"/>
+    <use href="#us-flag-star" x="8.8667" y="67.8462"/>
+    <use href="#us-flag-star" x="26.6000" y="67.8462"/>
+    <use href="#us-flag-star" x="44.3333" y="67.8462"/>
+    <use href="#us-flag-star" x="62.0667" y="67.8462"/>
+    <use href="#us-flag-star" x="79.8000" y="67.8462"/>
+    <use href="#us-flag-star" x="97.5333" y="67.8462"/>
+  </g>
+
+  <!-- Isobath (depth contour) curves -->
+  <g fill="none" stroke="#0B1F3A" stroke-linecap="round" opacity="0.34">
+    <path d="M-20,220 C180,160 320,280 520,230 C720,180 860,300 1100,240 C1320,190 1500,280 1640,230" stroke-width="1.8"/>
+    <path d="M-20,310 C200,250 360,370 580,320 C820,260 980,390 1220,330 C1420,280 1560,370 1640,330" stroke-width="1.5"/>
+    <path d="M-20,430 C160,380 340,500 620,440 C900,370 1120,520 1360,450 C1500,410 1600,500 1660,470" stroke-width="1.4"/>
+    <path d="M-20,580 C220,520 400,660 700,590 C980,520 1180,690 1420,610 C1540,570 1620,650 1660,630" stroke-width="1.3"/>
+    <path d="M-20,740 C180,690 420,820 720,750 C1000,680 1240,850 1500,770 C1580,740 1640,800 1660,790" stroke-width="1.2"/>
+  </g>
+
+  <!-- Depth soundings -->
+  <g fill="#0B1F3A" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-weight="700" opacity="0.38">
+    <text x="140" y="250">12</text>
+    <text x="310" y="340">18</text>
+    <text x="505" y="270">10</text>
+    <text x="680" y="400">24</text>
+    <text x="860" y="250">8</text>
+    <text x="1040" y="470">36</text>
+    <text x="1210" y="360">18</text>
+    <text x="390" y="560">42</text>
+    <text x="740" y="640">30</text>
+    <text x="980" y="730">48</text>
+    <text x="1280" y="680">22</text>
+    <text x="200" y="800">54</text>
+    <text x="1480" y="520">16</text>
+  </g>
+
+  <!-- Latitude / longitude tick labels -->
+  <g fill="#0B1F3A" font-family="Georgia, 'Times New Roman', serif" font-size="11" opacity="0.32" letter-spacing="0.08em">
+    <text x="24" y="40">38° 50' N</text>
+    <text x="24" y="980">76° 10' W</text>
+    <text x="1480" y="980">CHESAPEAKE</text>
+  </g>
+
+  <!-- Sonar / radar sweep, lower left (shows in main content gaps) -->
+  <g transform="translate(220,860)" opacity="0.85">
+    <circle r="280" fill="url(#sonar-fade)"/>
+    <g fill="none" stroke="#1A56A0" stroke-width="1.5" opacity="0.55">
+      <circle r="60"/><circle r="120"/><circle r="180"/><circle r="240"/>
+    </g>
+    <g fill="none" stroke="#0B1F3A" stroke-width="0.8" opacity="0.35">
+      <line x1="-250" y1="0" x2="250" y2="0"/>
+      <line x1="0" y1="-250" x2="0" y2="250"/>
+      <line x1="-177" y1="-177" x2="177" y2="177"/>
+      <line x1="177" y1="-177" x2="-177" y2="177"/>
+    </g>
+    <path d="M0,0 L48,-210 A214,214 0 0 1 140,-168 Z" fill="#C41E3A" opacity="0.20"/>
+    <circle r="5" fill="#C41E3A" opacity="0.55"/>
+  </g>
+
+  <!-- Compass rose, mid-right -->
+  <g transform="translate(1380,430)" opacity="0.45">
+    <circle r="78" fill="none" stroke="#0B1F3A" stroke-width="1.6"/>
+    <circle r="62" fill="none" stroke="#0B1F3A" stroke-width="0.8"/>
+    <circle r="18" fill="none" stroke="#C41E3A" stroke-width="1.2"/>
+    <polygon points="0,-92 8,-18 0,-8 -8,-18" fill="#0B1F3A"/>
+    <polygon points="0,92 8,18 0,8 -8,18" fill="#0B1F3A"/>
+    <polygon points="92,0 18,-8 8,0 18,8" fill="#C41E3A"/>
+    <polygon points="-92,0 -18,-8 -8,0 -18,8" fill="#C41E3A"/>
+    <g fill="#0B1F3A" opacity="0.85">
+      <polygon points="46,-46 8,-8 0,-16 8,0"/>
+      <polygon points="46,46 8,8 16,0 0,8"/>
+      <polygon points="-46,46 -8,8 0,16 -8,0"/>
+      <polygon points="-46,-46 -8,-8 -16,0 0,-8"/>
+    </g>
+    <text x="0" y="-102" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#0B1F3A">N</text>
+    <text x="106" y="5" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-weight="700" fill="#C41E3A">E</text>
+    <text x="0" y="116" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-weight="700" fill="#0B1F3A">S</text>
+    <text x="-106" y="5" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-weight="700" fill="#C41E3A">W</text>
+  </g>
+
+  <g transform="translate(1510,880) scale(0.5)" opacity="0.36">
+    <circle r="50" fill="none" stroke="#0B1F3A" stroke-width="2"/>
+    <polygon points="0,-70 10,-10 0,0 -10,-10" fill="#0B1F3A"/>
+    <polygon points="0,70 10,10 0,0 -10,10" fill="#0B1F3A"/>
+    <polygon points="70,0 10,-10 0,0 10,10" fill="#C41E3A"/>
+    <polygon points="-70,0 -10,-10 0,0 -10,10" fill="#C41E3A"/>
+  </g>
+</svg>

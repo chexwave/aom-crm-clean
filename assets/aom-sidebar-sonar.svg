@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 900" preserveAspectRatio="xMidYMax meet" width="244" height="900">
+  <title>Sidebar sonar motif</title>
+  <g fill="none" stroke="#FFFFFF" stroke-width="1.6" opacity="0.22">
+    <circle cx="122" cy="820" r="40"/>
+    <circle cx="122" cy="820" r="80"/>
+    <circle cx="122" cy="820" r="120"/>
+    <circle cx="122" cy="820" r="170"/>
+    <line x1="122" y1="630" x2="122" y2="900"/>
+    <line x1="0" y1="820" x2="244" y2="820"/>
+    <line x1="2" y1="700" x2="242" y2="940"/>
+    <line x1="2" y1="940" x2="242" y2="700"/>
+  </g>
+  <path d="M122,820 L150,680 A150,150 0 0 1 200,710 Z" fill="#C41E3A" opacity="0.20"/>
+  <circle cx="122" cy="820" r="4" fill="#C41E3A" opacity="0.55"/>
+</svg>

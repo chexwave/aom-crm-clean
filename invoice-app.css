@@ -1,0 +1,6 @@
+/* CRM side of the printable invoice (buttons and the embedded invoice frame). The sheet itself lives in invoice.css / invoice.html. */
+.inv-doc-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.inv-doc-bar h2 { margin: 0 0 0.2rem; }
+.inv-frame-wrap { padding: 0.4rem 0 2rem; overflow-x: auto; }
+.inv-frame { display: block; width: calc(8.5in + 48px); max-width: none; min-height: 11.4in; margin: 0 auto; border: 0; background: transparent; }
+.more-link.more-link-strong { font-weight: 700; }

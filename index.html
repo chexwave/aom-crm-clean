@@ -3,36 +3,89 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>American Outboard Motors — CRM Core</title>
-  <link rel="stylesheet" href="styles.css?v=quickhome1">
+<title>American Outboard Motors — CRM</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230B1F3A' width='32' height='32' rx='6'/%3E%3Cpath fill='%23C41E3A' d='M0 24h32v8H0z'/%3E%3Cpath fill='%23fff' d='M16 7.2l1.54 3.12 3.45.5-2.5 2.43.59 3.44L16 15.05l-3.08 1.64.59-3.44-2.5-2.43 3.45-.5z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=work4">
+<link rel="stylesheet" href="invoice-app.css?v=inv1">
 </head>
 <body>
 <header>
-  <h1>American Outboard <span>CRM</span> <span id="appVersion" style="font-size:0.75rem;font-weight:600;color:#fff;opacity:0.85;margin-left:0.5rem">v2.9</span></h1>
+  <h1>American Outboard <span>CRM</span> <span id="appVersion" style="font-size:0.75rem;font-weight:600;margin-left:0.5rem">v10.1</span></h1>
   <div class="header-search">
-    <input type="text" id="globalSearch" placeholder="Search customers, parts, jobs..." onkeyup="handleGlobalSearch(this.value)">
+    <input type="text" id="globalSearch" placeholder="Search customers, parts, work…" onkeyup="handleGlobalSearch(this.value)">
   </div>
-  <nav>
-    <button class="secondary" onclick="exportData()">Export</button>
-    <button class="secondary" onclick="resetSeed()">Reset Seed</button>
-  </nav>
+  <div class="header-clock" aria-label="Current date and time">
+    <time id="headerClock" datetime=""></time>
+  </div>
 </header>
 
 <aside class="sidebar" id="sidebar">
-  <button id="side-home" class="nav-item" onclick="show('home')">Home</button>
-  <button id="side-board" class="nav-item" onclick="show('board')">Jobs</button>
-  <button id="side-customers" class="nav-item" onclick="show('customers')">Customers</button>
-  <button id="side-parts" class="nav-item" onclick="show('parts')">Parts</button>
-
-  <div class="nav-category">
-    <button class="nav-category-toggle" onclick="toggleCategory('more')">More ▼</button>
-    <div id="cat-more" class="nav-submenu" style="display:none">
-      <button onclick="show('company')">Company</button>
-      <button onclick="show('archive')">Archive</button>
-      <button onclick="alert('Timesheet coming')">Timesheet</button>
-      <button onclick="alert('Calendar coming')">Calendar</button>
+  <div class="sidebar-brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2.6l2.35 4.76 5.25.76-3.8 3.7.9 5.23L12 14.58 7.3 17.05l.9-5.23-3.8-3.7 5.25-.76z"/></svg>
+    </div>
+    <div class="brand-text">
+      <strong>American Outboard</strong>
+      <span>Shop Hub</span>
     </div>
   </div>
+
+  <div class="app-switcher" aria-label="App suite">
+    <button class="on" type="button" title="CRM — this app">CRM</button>
+    <button class="soon" type="button" title="Timesheet — coming" onclick="hubComing('TimeChex')">TimeChex</button>
+    <button class="soon" type="button" title="4D calendar — coming" onclick="hubComing('ShopChex')">ShopChex</button>
+  </div>
+
+  <div class="sidebar-nav">
+    <button id="side-home" class="nav-item" onclick="show('home')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11 12 4l8 7"/><path d="M6 10.5V20h4.5v-6h3V20H18V10.5"/></svg>
+      Hub
+    </button>
+    <button id="side-board" class="nav-item" onclick="show('board')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+      Work
+    </button>
+    <button id="side-customers" class="nav-item" onclick="show('customers')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.6-5 5.5-5s5 2 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M20.7 19c-.3-2.2-1.7-3.8-3.7-4.3"/></svg>
+      Customers
+    </button>
+    <button id="side-parts" class="nav-item" onclick="show('parts')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/></svg>
+      Parts
+    </button>
+    <button id="side-calendar" class="nav-item" onclick="show('calendar')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+      Calendar
+    </button>
+    <button id="side-tech" class="nav-item" onclick="show('tech')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="9" r="2.2"/><path d="M3.6 19c.5-2.8 2.4-4.5 4.4-4.5s3.9 1.7 4.4 4.5"/><path d="M13.2 19c.3-2 1.5-3.4 3-3.4 1.4 0 2.5 1.2 2.9 3.4"/></svg>
+      Techs
+    </button>
+
+    <div class="nav-category">
+      <button class="nav-category-toggle" id="side-new" onclick="toggleCategory('new')">＋  New</button>
+      <div id="cat-new" class="nav-submenu" style="display:none">
+        <button onclick="show('new')">New Estimate</button>
+        <button onclick="show('newcustomer')">New Customer</button>
+      </div>
+    </div>
+
+    <div class="nav-category">
+      <button class="nav-category-toggle" onclick="toggleCategory('more')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+        More
+      </button>
+      <div id="cat-more" class="nav-submenu" style="display:none">
+        <button onclick="show('company')">Company</button>
+        <button onclick="alert('Timesheet coming')">Timesheet</button>
+        <button onclick="show('calendar')">Calendar</button>
+        <button onclick="show('tech')">Techs</button>
+        <button onclick="show('shopchex')">ShopChex World</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-foot">Cordova, Maryland</div>
 </aside>
 
 <main id="app"></main>
@@ -41,19 +94,22 @@
   <button id="nav-home" onclick="show('home')">Home</button>
   <button id="nav-company" onclick="show('company')">Company</button>
   <button id="nav-add" onclick="toggleAddMenu()">ADD +</button>
-  <button id="nav-board" onclick="show('board')">Jobs</button>
-  <button id="nav-archive" onclick="show('archive')">Archive</button>
+  <button id="nav-board" onclick="show('board')">Work</button>
 </div>
 
-<div id="addMenu" style="display:none;position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#002868;color:#fff;border-radius:10px;padding:0.6rem;box-shadow:0 4px 16px rgba(0,0,0,0.3);z-index:100;min-width:180px">
-  <button class="btn" style="display:block;width:100%;margin-bottom:0.3rem;background:#fff;color:#002868;border:none" onclick="show('new');toggleAddMenu()">New Estimate</button>
-  <button class="btn" style="display:block;width:100%;margin-bottom:0.3rem;background:#fff;color:#002868;border:none" onclick="show('newcustomer');toggleAddMenu()">New Customer</button>
-  <button class="btn" style="display:block;width:100%;margin-bottom:0.3rem;background:#fff;color:#002868;border:none" onclick="show('newpart');toggleAddMenu()">New Part</button>
-  <button class="btn" style="display:block;width:100%;margin-bottom:0.3rem;background:#fff;color:#002868;border:none" onclick="show('newboat');toggleAddMenu()">New Boat</button>
-  <button class="btn" style="display:block;width:100%;background:#fff;color:#002868;border:none" onclick="show('newmotor');toggleAddMenu()">New Motor</button>
+<div id="addMenu" style="display:none;position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#0B1F3A;color:#fff;border-radius:12px;padding:0.6rem;box-shadow:0 8px 24px rgba(0,0,0,0.3);z-index:100;min-width:180px">
+  <button class="btn" style="display:block;width:100%;margin:0 0 0.3rem;background:#fff;color:#0B1F3A;border:none" onclick="show('new');toggleAddMenu()">New Estimate</button>
+  <button class="btn" style="display:block;width:100%;margin:0 0 0.3rem;background:#fff;color:#0B1F3A;border:none" onclick="show('newcustomer');toggleAddMenu()">New Customer</button>
+  <button class="btn" style="display:block;width:100%;margin:0 0 0.3rem;background:#fff;color:#0B1F3A;border:none" onclick="show('newpart');toggleAddMenu()">New Part</button>
+  <button class="btn" style="display:block;width:100%;margin:0 0 0.3rem;background:#fff;color:#0B1F3A;border:none" onclick="show('newboat');toggleAddMenu()">New Boat</button>
+  <button class="btn" style="display:block;width:100%;margin:0;background:#fff;color:#0B1F3A;border:none" onclick="show('newmotor');toggleAddMenu()">New Motor</button>
 </div>
 
-<script src="app.js?v=quickhome1"></script>
+<script src="app.js?v=work4"></script>
+<script src="pipeline.js?v=work4"></script>
+<script src="work.js?v=work4"></script>
+<script src="hub.js?v=work4"></script>
+<script src="invoice.js?v=inv1"></script>
 <script>
 function toggleCategory(id) {
   const el = document.getElementById('cat-' + id);
@@ -71,46 +127,52 @@ function handleGlobalSearch(q) {
   show('customers');
 }
 
-// Patch active state for sidebar
 const originalSetActiveNav = window.setActiveNav;
 window.setActiveNav = function(view) {
   if (typeof originalSetActiveNav === 'function') originalSetActiveNav(view);
-  ['home','board','customers','parts'].forEach(v => {
+  const map = {
+    home: 'home',
+    board: 'board', job: 'board', new: 'board', review: 'board', 'invoice-doc': 'board', merge: 'board',
+    archive: 'board', 'archive-doc': 'board',
+    customers: 'customers', customer: 'customers', newcustomer: 'customers',
+    parts: 'parts', part: 'parts', newpart: 'parts',
+    calendar: 'calendar',
+    tech: 'tech',
+    shopchex: 'shopchex',
+    company: 'company',
+    newboat: 'customers', boat: 'customers',
+    newmotor: 'customers', motor: 'customers'
+  };
+  const active = map[view] || '';
+  ['home','board','customers','parts','calendar','tech'].forEach(v => {
     const el = document.getElementById('side-' + v);
-    if (el) el.classList.toggle('active', view === v);
+    if (el) el.classList.toggle('active', active === v);
   });
+  const newBtn = document.getElementById('side-new');
+  if (newBtn) newBtn.classList.toggle('active', view === 'new' || view === 'newcustomer');
 };
 
-// Inject quick actions on Home
-const originalShow = window.show;
-window.show = function(view, id) {
-  if (typeof originalShow === 'function') originalShow(view, id);
-  if (view === 'home') {
-    setTimeout(injectQuickActions, 50);
-  }
+const _showWorkAfterHub = show;
+show = function(view, id) {
+  if (view === "archive") { openPipeline("Archive"); return; }
+  return _showWorkAfterHub(view, id);
 };
-
-function injectQuickActions() {
-  const app = document.getElementById('app');
-  if (!app || document.getElementById('quickActions')) return;
-  const qa = document.createElement('div');
-  qa.id = 'quickActions';
-  qa.style.cssText = 'display:flex;gap:0.6rem;flex-wrap:wrap;margin:0.8rem 0 1.2rem;';
-  qa.innerHTML = `
-    <button class="btn" onclick="alert('Timesheet summary coming')" style="flex:1;min-width:140px;padding:0.7rem">My Hours</button>
-    <button class="btn" onclick="show('parts')" style="flex:1;min-width:140px;padding:0.7rem">Find Part</button>
-    <button class="btn" onclick="show('customers')" style="flex:1;min-width:140px;padding:0.7rem">Customers</button>
-    <button class="btn" onclick="show('new')" style="flex:1;min-width:140px;padding:0.7rem">New Estimate</button>
-  `;
-  // Insert after the first heading or at top of app content
-  const first = app.querySelector('h1, h2, .section, div');
-  if (first) first.after(qa); else app.prepend(qa);
-}
-
-// Initial call if already on home
-if (document.getElementById('app') && document.getElementById('app').innerHTML) {
-  setTimeout(() => { if (currentView === 'home') injectQuickActions(); }, 100);
-}
+["renderCustomer","renderNewCustomer","renderPart","renderNewPart","renderBoat","renderMotor","renderNewBoat","renderNewMotor","renderInvoiceDoc","renderMerge"].forEach(function(name) {
+  const fn = window[name];
+  if (typeof fn !== "function") return;
+  window[name] = function() {
+    let html = fn.apply(this, arguments);
+    if (typeof html !== "string") return html;
+    return html
+      .split(">← Work<").join(">Back to Work list<")
+      .split(">← Board<").join(">Back to Work list<")
+      .split(">← Archive<").join(">Back to Work list<")
+      .split(">← Customers<").join(">Back to Customers<")
+      .split(">← Parts<").join(">Back to Parts<")
+      .split(">Back to parts<").join(">Back to Parts<")
+      .split(">← Back<").join(">Back to record<");
+  };
+});
 </script>
 </body>
 </html>
