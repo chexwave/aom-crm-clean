@@ -84,6 +84,15 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - `timesheets.js` + `timesheets.css` — CRM Timesheets page in the same shell and nav. Techs punch in on the TimeChex phone app (updated later); the shop computer shows everyone's hours, sectioned by employee, then by day, then by customer / job.
 - Open from the sidebar Timesheets item, the TimeChex app-switcher button, the More menu, the Hub Tech Status tile, or `show('timesheets')`. There is no clock-in screen in the CRM.
 - Import from TimeChex accepts a TimeChex 1.0 book JSON (`kind: "timechex-book"`) or a `timechex-hours` packet, matches rows to CRM jobs, dedupes by punch UUID, and holds unmatched entries so they can be attached by hand.
-- Script version tag: `ts1`.
+- Script version tag: `est1` (was `ts2`, then `ts1`).
 - Storage: job time on `jobs[].timesheets[]` (`aom_jobs` + `aom_docs`); shop / break time in `aom_shop_timesheets`; unmatched imports in `aom_unmatched_timesheets`; imported punch IDs in `aom_timechex_import_ids`. Seed flag `aom_timesheets_v` = 1.
 - Test script: `/workspace/aom/tools/crm_timechex.py` (`--shots` writes `/workspace/aom/screens/crm-timesheets-*.png`).
+
+## Estimates, quotes, and labor hour ranges
+- Optional `labor[].hoursMax` on any labor line (New Estimate, Estimate, Quote, and Work detail). A compact Hrs – Max pair sits next to the description; leave Max blank for a single hours value.
+- When `hoursMax` is greater than `hours`, the line shows `2–4 hrs` and `$250.00 – $500.00`. Estimate and Quote totals (and the 3% card-fee total) show the same low–high range. Parts and 6% parts tax stay exact. Deposit still uses priced parts, or 1 hour of labor. Invoice review bills a single exact hours value.
+- Labor on Work detail is full-width so the Description field stays readable (260px minimum). Services and Parts sit side by side underneath.
+- Printable Estimate and Quote use the same Letter invoice design via `invoice.html?id=...`. Existing invoice URLs keep the invoice layout. Estimate and Quote Work pages have **Print / Save PDF** and **Prepare to send**.
+- Sample seed: Alex Rivera estimate (`j-rivera`) Winterize Labor is 2–4 hrs; Jordan Hale quote (`j-hale`) water pump is 2–4 hrs.
+- Script version tag: `est1`.
+- Test script: `/workspace/aom/tools/crm_estimates.py` (screens: `/workspace/aom/screens/crm-est-range-edit.png`, `crm-quote-print.png`, `crm-est-send.png`, plus a 1280px description-width check).

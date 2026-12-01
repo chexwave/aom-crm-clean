@@ -193,7 +193,7 @@ function seedExamples() {
       status: "Needs Approval",
       workGroups: ["Winterize", "Service"],
       labor: [
-        { hours: 2, desc: "Winterize Labor" },
+        { hours: 2, hoursMax: 4, desc: "Winterize Labor" },
         { hours: 1, desc: "Snap Labor" },
         { hours: 3, desc: "Electronic Labor" }
       ],
@@ -226,7 +226,7 @@ function seedExamples() {
       labor: [
         { hours: 4, desc: "winterize" },
         { hours: 3, desc: "ram" },
-        { hours: 2, desc: "water pump" }
+        { hours: 2, hoursMax: 4, desc: "water pump" }
       ],
       services: [
         { amount: 125, desc: "haul out" },
@@ -1263,8 +1263,12 @@ function addQuoteLabor() {
   row.style.position = "relative";
   const id = "labor-" + Date.now();
   row.innerHTML = `
-    <input name="laborHours" type="number" step="0.5" placeholder="Hrs" style="width:70px">
-    <input id="${id}" name="laborDesc" placeholder="Description (e.g. Oil change)" style="flex:1" oninput="searchLabor(this)" autocomplete="off">
+    <div class="hrs-range">
+      <input name="laborHours" type="number" step="0.25" placeholder="Hrs" autocomplete="off">
+      <span class="hrs-dash" aria-hidden="true">–</span>
+      <input name="laborHoursMax" type="number" step="0.25" placeholder="Max" title="Optional high-end hours" class="hrs-max" autocomplete="off">
+    </div>
+    <input id="${id}" name="laborDesc" class="line-desc" placeholder="Description (e.g. Oil change)" style="flex:1" oninput="searchLabor(this)" autocomplete="off">
     <div id="${id}-results" style="position:absolute;top:100%;left:70px;right:40px;background:#fff;border:2px solid #002868;border-radius:4px;z-index:10;display:none;max-height:160px;overflow-y:auto"></div>
     <button type="button" class="btn secondary" onclick="this.parentElement.remove()" style="padding:0.2rem 0.4rem">×</button>
   `;
@@ -1524,9 +1528,14 @@ function renderJob(id) {
 }
 
 function lineLabor(jid, i, l) {
+  const maxVal = (typeof laborHasRange === "function" && laborHasRange(l)) ? quotedHoursMax(l) : (l.hoursMax || "");
   return `<div class="line">
-    <input type="number" step="0.25" value="${l.hours||""}" placeholder="hrs" onchange="updateLine('${jid}','labor',${i},'hours',this.value)">
-    <input value="${l.desc||""}" placeholder="Winterize, Snap..." onchange="updateLine('${jid}','labor',${i},'desc',this.value)">
+    <div class="hrs-range">
+      <input type="number" step="0.25" name="laborHours" value="${l.hours||""}" placeholder="Hrs" autocomplete="off" onchange="updateLine('${jid}','labor',${i},'hours',this.value)">
+      <span class="hrs-dash" aria-hidden="true">–</span>
+      <input type="number" step="0.25" name="laborHoursMax" class="hrs-max" value="${maxVal}" placeholder="Max" title="Optional high-end hours" autocomplete="off" onchange="updateLine('${jid}','labor',${i},'hoursMax',this.value)">
+    </div>
+    <input class="line-desc" value="${l.desc||""}" placeholder="Winterize, Snap..." autocomplete="off" onchange="updateLine('${jid}','labor',${i},'desc',this.value)">
     <span style="font-size:12px;font-weight:700">$${((l.hours||0)*RATES.tech).toFixed(2)}</span>
     <button class="btn secondary" style="padding:0.2rem 0.3rem" onclick="removeLine('${jid}','labor',${i})">×</button>
   </div>`;
@@ -1535,7 +1544,7 @@ function lineService(jid, i, l) {
   const amt = (parseFloat(l.amount) || 0).toFixed(2);
   return `<div class="line services">
     <input type="number" step="1" value="${l.qty||"1"}" placeholder="qty" onchange="updateLine('${jid}','services',${i},'qty',this.value)">
-    <input value="${l.desc||""}" placeholder="Haul out..." onchange="updateLine('${jid}','services',${i},'desc',this.value)">
+    <input value="${l.desc||""}" placeholder="Haul out..." autocomplete="off" onchange="updateLine('${jid}','services',${i},'desc',this.value)">
     <div style="display:flex;align-items:center;gap:2px">
       <span style="font-size:12px;font-weight:700;color:#002868">$</span>
       <input type="number" step="0.01" value="${amt}" placeholder="0.00" onchange="updateLine('${jid}','services',${i},'amount',this.value)" style="width:100%">
@@ -1548,7 +1557,7 @@ function lineParts(jid, i, l) {
   const flag = needsPrice(l) ? '<span class="price-needed">price needed</span>' : "";
   return `<div class="line parts">
     <input type="number" step="1" value="${l.qty||""}" placeholder="qty" onchange="updateLine('${jid}','parts',${i},'qty',this.value)">
-    <input value="${l.desc||""}" placeholder="desc / part #" onchange="updateLine('${jid}','parts',${i},'desc',this.value)">
+    <input value="${l.desc||""}" placeholder="desc / part #" autocomplete="off" onchange="updateLine('${jid}','parts',${i},'desc',this.value)">
     <div>
       <div style="display:flex;align-items:center;gap:2px">
         <span style="font-size:12px;font-weight:700;color:var(--navy)">$</span>
@@ -1568,6 +1577,9 @@ function addLine(jid, type) {
 function updateLine(jid, type, i, field, val) {
   const j = jobs.find(x => x.id === jid);
   j[type][i][field] = val;
+  if (type === "labor" && (field === "hours" || field === "hoursMax") && typeof normalizeLaborHours === "function") {
+    normalizeLaborHours(j[type][i]);
+  }
   save(); show("job", jid);
 }
 function removeLine(jid, type, i) {

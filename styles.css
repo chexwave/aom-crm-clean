@@ -2133,7 +2133,7 @@ header {
 .work-page .hub-subhead { margin: 0.2rem 0 0.4rem; }
 
 @media (min-width: 901px) {
-  .work-record .sections-grid { grid-template-columns: 1fr 1fr 1fr; }
+  .work-record .lines-rest.sections-grid { grid-template-columns: 1fr 1fr; }
 }
 
 /* Work round 2 — back link, move-back dialog, new estimate */
@@ -2244,18 +2244,57 @@ header {
 }
 .pick-item:hover { border-color: var(--navy); background: #fff; }
 .pick-item .meta { color: var(--muted); font-size: 12px; font-weight: 600; }
+.pick-list[hidden],
+.pick-float[hidden] { display: none !important; }
 .pick-float {
   position: absolute;
+  top: calc(100% + 4px);
   left: 0;
   right: 0;
-  z-index: 8;
+  z-index: 40;
   background: #fff;
   border: 1px solid rgba(11, 31, 58, 0.12);
   border-radius: 8px;
   padding: 0.35rem;
-  box-shadow: 0 8px 20px rgba(11, 31, 58, 0.12);
+  box-shadow: 0 8px 20px rgba(11, 31, 58, 0.16);
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 0;
 }
-.est-line { position: relative; }
+.est-line {
+  position: relative;
+  overflow: visible;
+  z-index: 1;
+}
+.est-line:focus-within { z-index: 6; }
+.est-line:not(.parts):not(.services) {
+  grid-template-columns: 58px minmax(0, 1fr) 28px;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+.est-line.parts,
+.est-line.services {
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+.est-line input:not([type="hidden"]) {
+  padding: 0.4rem 0.5rem;
+  font-size: 13px;
+  min-width: 0;
+}
+.new-est-form .section { position: relative; z-index: 1; }
+.new-est-form .section:focus-within,
+.new-est-form .section:has(.pick-float:not([hidden])) { z-index: 8; }
+.new-est-form #lines-section,
+.new-est-form #lines-section .sections-grid,
+.new-est-form #quote-labor,
+.new-est-form #quote-parts,
+.new-est-form #quote-services {
+  overflow: visible;
+}
+.new-est-form .sections-grid {
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+}
 .new-est-form .section { margin-bottom: 0.9rem; }
 .est-pickers { align-items: start; }
 .est-pickers .picker { min-width: 0; }
@@ -2281,3 +2320,95 @@ header {
 
 .hist-item-fee { margin-left: 1rem; border-left: 3px solid var(--navy); padding-left: 0.55rem; background: rgba(60, 59, 110, 0.06); }
 .card-fee-hint { margin: 0.45rem 0 0; font-weight: 650; color: var(--navy); }
+
+
+/* Labor hour ranges + readable descriptions on Work detail */
+.hrs-range {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.hrs-range input,
+.hrs-range input.hrs-max {
+  width: 3.15rem;
+  min-width: 0;
+  padding: 0.28rem 0.22rem;
+  text-align: center;
+}
+.hrs-dash {
+  color: var(--muted);
+  font-weight: 800;
+  flex: 0 0 auto;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+.line .line-desc,
+.line input.line-desc {
+  min-width: 260px;
+  width: 100%;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: unset;
+}
+.line .line-amt {
+  overflow: visible;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-record .lines-stack,
+.work-page .lines-stack,
+.new-est-form .lines-stack {
+  display: grid;
+  gap: 1.1rem;
+}
+.work-record .lines-labor,
+.work-page .lines-labor,
+.new-est-form .lines-labor { min-width: 0; }
+.work-record .lines-rest.sections-grid,
+.work-page .lines-rest.sections-grid,
+.new-est-form .lines-rest.sections-grid {
+  grid-template-columns: 1fr 1fr;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .work-record .lines-rest.sections-grid,
+  .work-page .lines-rest.sections-grid,
+  .new-est-form .lines-rest.sections-grid { grid-template-columns: 1fr; }
+}
+
+.doc-totals {
+  margin-top: 0.35rem;
+  padding: 0.75rem 0.9rem 0.7rem;
+  background: rgba(255,255,255,0.72);
+  border: 1px solid rgba(11, 31, 58, 0.1);
+  border-radius: 10px;
+  max-width: 28rem;
+  margin-left: auto;
+}
+.doc-trow {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.18rem 0;
+  font-size: 13px;
+  color: #24364f;
+}
+.doc-trow.doc-grand {
+  margin-top: 0.3rem;
+  padding-top: 0.45rem;
+  border-top: 1.5px solid rgba(11, 31, 58, 0.14);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--navy);
+}
+.doc-totals .muted-copy { margin: 0.45rem 0 0; }
+.send-modal { width: min(620px, 100%); }
+.send-modal textarea { min-height: 16rem; font-size: 13.5px; line-height: 1.45; }
+
+.est-line:not(.parts):not(.services) {
+  grid-template-columns: auto minmax(260px, 1fr) 28px;
+}
+.more-link-strong { color: var(--navy); font-weight: 750; }

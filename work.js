@@ -329,6 +329,10 @@ function renderJob(id) {
   if (stage === "Sales Order" || (stage === "Quote" && checkSO.ok)) {
     toolBtns.push(`<button type="button" class="more-link" onclick="show('merge','${j.id}')">Merge into another sales order</button>`);
   }
+  if (stage === "Estimate" || stage === "Quote") {
+    toolBtns.push(`<button type="button" class="more-link more-link-strong" data-testid="print-doc" onclick="openInvoicePrint('${j.id}')">Print / Save PDF</button>`);
+    toolBtns.push(`<button type="button" class="more-link more-link-strong" data-testid="prepare-send" onclick="openPrepareSend('${j.id}')">Prepare to send</button>`);
+  }
 
   const attachCustomer = stage === "Estimate" && !j.customerId ? `
       <form onsubmit="attachCustomerToDoc(event,'${j.id}')">
@@ -492,9 +496,10 @@ function renderJob(id) {
       <strong>Parts need ordering.</strong> This flag shows on the CRM and on the technician's copy of the sales order. Work can start without every part in hand — the flag is separate from whether the job is in progress.
     </div>` : "";
 
+  const totalLabel = (stage === "Estimate" || stage === "Quote") ? "Estimated total" : "Document total";
   const moneyLine = (stage === "Invoice" || stage === "Archive")
     ? `Invoice total ${money(jobAmount(j))} · Collected ${money(moneyCollected(j))} · <strong>${due < -0.005 ? "Credit " + money(-due) : "Amount owed " + money(Math.max(0, due))}</strong>`
-    : `Document total ${money(jobAmount(j))}${moneyCollected(j) ? " · Deposits " + money(moneyCollected(j)) : ""}`;
+    : `${totalLabel} ${typeof documentTotalText === "function" ? documentTotalText(j) : money(jobAmount(j))}${moneyCollected(j) ? " · Deposits " + money(moneyCollected(j)) : ""}`;
 
   const summaryCard = `
     <div class="section work-summary" id="summary-section">
@@ -533,26 +538,29 @@ function renderJob(id) {
     ${summaryCard}
     <div class="section" id="lines-section">
       <h2>Parts, labor, and services</h2>
-      <div class="sections-grid">
-        <div>
+      <div class="lines-stack">
+        <div class="lines-labor">
           <h3 class="hub-subhead">Labor</h3>
-          <div class="line line-head labor-tech"><span>Hrs</span><span>Description</span><span>Tech</span><span>Amount</span><span></span></div>
+          <div class="line line-head labor-tech"><span>Hrs – Max</span><span>Description</span><span>Tech</span><span>Amount</span><span></span></div>
           <div id="labor-lines">${(j.labor || []).map((l, i) => lineLabor(j.id, i, l)).join("") || "<p class='muted-copy'>No labor yet.</p>"}</div>
           ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','labor')">+ Labor</button>`}
-          <div class="total">${money(laborTotalOf(j))}</div>
+          <div class="total" data-testid="labor-total">${typeof laborTotalText === "function" ? laborTotalText(j) : money(laborTotalOf(j))}</div>
         </div>
-        <div>
-          <h3 class="hub-subhead">Services</h3>
-          <div id="service-lines">${(j.services || []).map((l, i) => lineService(j.id, i, l)).join("") || "<p class='muted-copy'>No services yet.</p>"}</div>
-          ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','services')">+ Service</button>`}
-          <div class="total">${money(serviceTotalOf(j))}</div>
+        <div class="lines-rest sections-grid">
+          <div>
+            <h3 class="hub-subhead">Services</h3>
+            <div id="service-lines">${(j.services || []).map((l, i) => lineService(j.id, i, l)).join("") || "<p class='muted-copy'>No services yet.</p>"}</div>
+            ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','services')">+ Service</button>`}
+            <div class="total">${money(serviceTotalOf(j))}</div>
+          </div>
+          <div>
+            <h3 class="hub-subhead">Parts</h3>
+            <div id="parts-lines">${(j.parts || []).map((l, i) => `<div class="part-line-wrap">${lineParts(j.id, i, l)}<div class="part-flag">${partCheck(l, i)}</div></div>`).join("") || "<p class='muted-copy'>No parts yet.</p>"}</div>
+            ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','parts')">+ Part</button>`}
+            <div class="total">${money(partsTotal(j))}</div>
+          </div>
         </div>
-        <div>
-          <h3 class="hub-subhead">Parts</h3>
-          <div id="parts-lines">${(j.parts || []).map((l, i) => `<div class="part-line-wrap">${lineParts(j.id, i, l)}<div class="part-flag">${partCheck(l, i)}</div></div>`).join("") || "<p class='muted-copy'>No parts yet.</p>"}</div>
-          ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','parts')">+ Part</button>`}
-          <div class="total">${money(partsTotal(j))}</div>
-        </div>
+        ${(stage === "Estimate" || stage === "Quote") ? renderDocTotals(j) : ""}
       </div>
     </div>
     ${approvalBlock}
@@ -569,7 +577,7 @@ const _lineLaborLocked = lineLabor;
 lineLabor = function(jid, i, l) {
   const j = jobs.find(x => x.id === jid);
   if (j && linesLocked(j)) {
-    return `<div class="line line-static"><span>${quotedHours(l)}</span><span>${esc(l.desc || "Labor")}${usesBilledHours(j) ? " · billed " + billedHoursOf(l) : ""}</span><span>${money(laborAmount(l, j))}</span><span></span></div>`;
+    return `<div class="line line-static labor-tech"><span>${typeof hoursRangeText === "function" ? hoursRangeText(l).replace(/ hrs$/, "") : quotedHours(l)}</span><span class="line-desc">${esc(l.desc || "Labor")}${usesBilledHours(j) ? " · billed " + billedHoursOf(l) : ""}</span><span></span><span class="line-amt">${typeof lineLaborAmountText === "function" ? lineLaborAmountText(l, j) : money(laborAmount(l, j))}</span><span></span></div>`;
   }
   return _lineLaborLocked(jid, i, l);
 };
@@ -888,6 +896,39 @@ function pickEstMotor(id) {
   if (search) search.value = motorLabel(m);
 }
 
+function estPickAttrs(id) {
+  return `id="${id}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-results"`;
+}
+function suppressNativeAutofill(input) {
+  if (!input || input._autofillGuarded) return;
+  input._autofillGuarded = true;
+  input.setAttribute("autocomplete", "off");
+  input.addEventListener("focus", () => {
+    input.setAttribute("readonly", "readonly");
+    requestAnimationFrame(() => input.removeAttribute("readonly"));
+  });
+}
+function closeEstPickLists(except) {
+  document.querySelectorAll(".est-line .pick-float").forEach(box => {
+    if (box === except) return;
+    box.hidden = true;
+    box.innerHTML = "";
+    const row = box.closest(".est-line");
+    const input = row && row.querySelector("[name=laborDesc], [name=partDesc]");
+    if (input) input.setAttribute("aria-expanded", "false");
+  });
+}
+function bindEstPickListGuards() {
+  if (window._estPickGuards) return;
+  window._estPickGuards = true;
+  document.addEventListener("mousedown", (e) => {
+    if (!e.target.closest(".est-line")) closeEstPickLists();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeEstPickLists();
+  });
+}
+
 function addEstLabor() {
   const div = document.getElementById("quote-labor");
   if (!div) return;
@@ -895,13 +936,53 @@ function addEstLabor() {
   const row = document.createElement("div");
   row.className = "line est-line";
   row.innerHTML = `
-    <input name="laborHours" type="number" step="0.25" value="1" placeholder="Hrs">
-    <input id="${id}" name="laborDesc" placeholder="Labor description" autocomplete="off" oninput="searchLabor(this)">
-    <span class="est-line-side"></span>
+    <div class="hrs-range">
+      <input name="laborHours" type="number" step="0.25" value="1" placeholder="Hrs" autocomplete="off">
+      <span class="hrs-dash" aria-hidden="true">–</span>
+      <input name="laborHoursMax" type="number" step="0.25" placeholder="Max" title="Optional high-end hours" class="hrs-max" autocomplete="off">
+    </div>
+    <input ${estPickAttrs(id)} name="laborDesc" class="line-desc" placeholder="Labor description" oninput="searchLabor(this)" onfocus="searchLabor(this)">
     <button type="button" class="btn secondary" onclick="this.parentElement.remove()" title="Remove">×</button>
     <div id="${id}-results" class="pick-list pick-float" hidden></div>`;
   div.appendChild(row);
+  const input = row.querySelector("[name=laborDesc]");
+  if (input) {
+    suppressNativeAutofill(input);
+    input.focus();
+  }
 }
+
+searchLabor = function(input) {
+  bindEstPickListGuards();
+  const box = document.getElementById(input.id + "-results");
+  if (!box) return;
+  const q = (input.value || "").toLowerCase().trim();
+  const commons = ["Oil change", "Winterize", "Lower unit", "Water pump", "Diagnose", "Sea trial", "Annual service", "Impeller", "Fuel system", "Electronics"];
+  const fromJobs = (typeof jobs !== "undefined" ? jobs : []).flatMap(j => (j.labor || []).map(l => l.desc)).filter(Boolean);
+  const all = [...new Set([...commons, ...fromJobs])];
+  const matches = (q ? all.filter(d => d.toLowerCase().includes(q)) : all).slice(0, 8);
+  if (!matches.length) {
+    closeEstPickLists();
+    return;
+  }
+  closeEstPickLists(box);
+  box.hidden = false;
+  box.style.display = "";
+  input.setAttribute("aria-expanded", "true");
+  box.innerHTML = matches.map(d =>
+    `<button type="button" class="pick-item" data-desc="${esc(d)}" onclick="pickLabor('${input.id}', this.getAttribute('data-desc'))">${esc(d)}</button>`
+  ).join("");
+};
+
+pickLabor = function(inputId, desc) {
+  const input = document.getElementById(inputId);
+  if (input) {
+    input.value = desc || "";
+    input.setAttribute("aria-expanded", "false");
+  }
+  const box = document.getElementById(inputId + "-results");
+  if (box) { box.hidden = true; box.innerHTML = ""; }
+};
 function addEstService() {
   if (typeof addQuoteService === "function") addQuoteService();
 }
@@ -913,8 +994,8 @@ function addEstPart(generic) {
   row.className = "line parts est-line";
   const descPh = generic ? "Generic part name (for example, lower unit)" : "Part name or number";
   row.innerHTML = `
-    <input name="partQty" type="number" step="1" value="1" placeholder="Qty">
-    <input id="${id}" name="partDesc" placeholder="${descPh}" autocomplete="off" oninput="searchEstPart(this)">
+    <input name="partQty" type="number" step="1" value="1" placeholder="Qty" autocomplete="off">
+    <input ${estPickAttrs(id)} name="partDesc" placeholder="${descPh}" oninput="searchEstPart(this)" onfocus="searchEstPart(this)">
     <input name="partPrice" type="number" step="0.01" placeholder="0.00">
     <input type="hidden" name="partCatalogId" value="">
     <input type="hidden" name="partGeneric" value="${generic ? "1" : "0"}">
@@ -922,18 +1003,23 @@ function addEstPart(generic) {
     <div id="${id}-results" class="pick-list pick-float" hidden></div>`;
   div.appendChild(row);
   const input = row.querySelector("[name=partDesc]");
+  if (input) suppressNativeAutofill(input);
   if (generic && input) input.focus();
 }
 function searchEstPart(input) {
+  bindEstPickListGuards();
   const box = document.getElementById(input.id + "-results");
   if (!box) return;
   const q = (input.value || "").toLowerCase().trim();
-  if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+  if (!q) { box.hidden = true; box.innerHTML = ""; input.setAttribute("aria-expanded", "false"); return; }
   const matches = (parts || []).filter(p =>
     ((p.brand || "") + " " + (p.productName || "") + " " + (p.sku || "") + " " + (p.description || "")).toLowerCase().includes(q)
   ).slice(0, 8);
-  if (!matches.length) { box.hidden = true; box.innerHTML = ""; return; }
+  if (!matches.length) { box.hidden = true; box.innerHTML = ""; input.setAttribute("aria-expanded", "false"); return; }
+  closeEstPickLists(box);
   box.hidden = false;
+  box.style.display = "";
+  input.setAttribute("aria-expanded", "true");
   box.innerHTML = matches.map(p => {
     const label = [p.brand, p.productName].filter(Boolean).join(" ");
     const price = p.price || 0;
@@ -955,6 +1041,7 @@ function pickEstPart(inputId, partId, price) {
   if (gen) gen.value = "0";
   const box = document.getElementById(inputId + "-results");
   if (box) { box.hidden = true; box.innerHTML = ""; }
+  input.setAttribute("aria-expanded", "false");
 }
 
 function submitNewEstimate(e) {
@@ -1008,7 +1095,7 @@ renderNew = function() {
         <p class="hub-lead">Start with a customer, boat, motor, or just the lines. A customer and at least one part, labor, or service are required before this can become a quote.</p>
       </div>
     </div>
-    <form id="newEstimateForm" class="new-est-form" onsubmit="createQuote(event)" data-testid="new-estimate">
+    <form id="newEstimateForm" class="new-est-form" onsubmit="createQuote(event)" data-testid="new-estimate" autocomplete="off">
       <input type="hidden" name="existingId" id="existingCustomerId">
       <input type="hidden" name="boatId" id="estBoatId">
       <div class="section" id="summary-section">
@@ -1030,22 +1117,24 @@ renderNew = function() {
       </div>
       <div class="section" id="lines-section">
         <h2>Parts, labor, and services</h2>
-        <div class="sections-grid">
-          <div>
+        <div class="lines-stack">
+          <div class="lines-labor">
             <h3 class="hub-subhead">Labor</h3>
             <div id="quote-labor"></div>
             <button type="button" class="btn secondary" onclick="addEstLabor()">+ Labor</button>
           </div>
-          <div>
-            <h3 class="hub-subhead">Services</h3>
-            <div id="quote-services"></div>
-            <button type="button" class="btn secondary" onclick="addEstService()">+ Service</button>
-          </div>
-          <div>
-            <h3 class="hub-subhead">Parts</h3>
-            <div id="quote-parts"></div>
-            <button type="button" class="btn secondary" onclick="addEstPart(false)">+ Part</button>
-            <button type="button" class="btn secondary" onclick="addEstPart(true)">+ Generic part</button>
+          <div class="lines-rest sections-grid">
+            <div>
+              <h3 class="hub-subhead">Services</h3>
+              <div id="quote-services"></div>
+              <button type="button" class="btn secondary" onclick="addEstService()">+ Service</button>
+            </div>
+            <div>
+              <h3 class="hub-subhead">Parts</h3>
+              <div id="quote-parts"></div>
+              <button type="button" class="btn secondary" onclick="addEstPart(false)">+ Part</button>
+              <button type="button" class="btn secondary" onclick="addEstPart(true)">+ Generic part</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1080,3 +1169,133 @@ fillCust = function(id) {
   if (results) results.innerHTML = "";
   if (document.getElementById("estCustSearch")) pickEstCustomer(id);
 };
+
+
+function docValidThrough(j) {
+  if (j && j.validUntil) return String(j.validUntil).slice(0, 10);
+  const today = (typeof todayISO === "function") ? todayISO() : "";
+  const rec = String((j && j.received) || "").slice(0, 10);
+  const base = rec && rec > today ? rec : (today || rec);
+  if (!base) return "";
+  const d = new Date(base + "T12:00:00");
+  d.setDate(d.getDate() + 30);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function renderDocTotals(j) {
+  const addons = (typeof companyDocumentAddons === "function") ? companyDocumentAddons(j, jobSubtotal(j)) : { tax: 0, taxRate: 0, taxEnabled: false, taxLabel: "Sales tax", taxAppliesNote: "", total: 0 };
+  const lo = jobAmount(j);
+  const hi = (typeof jobAmountMax === "function") ? jobAmountMax(j) : lo;
+  const ranged = typeof showLaborRangeTotals === "function" && showLaborRangeTotals(j);
+  const cardPct = (typeof companyCardFeePct === "function") ? companyCardFeePct() : 3;
+  const feeLo = (typeof cardFeeOn === "function") ? cardFeeOn(lo) : Math.round(lo * cardPct) / 100;
+  const feeHi = (typeof cardFeeOn === "function") ? cardFeeOn(hi) : Math.round(hi * cardPct) / 100;
+  const byCard = ranged ? moneyRange(lo + feeLo, hi + feeHi) : money(lo + feeLo);
+  const stage = docStage(j);
+  const totalLab = stage === "Quote" || stage === "Estimate" ? "Estimated total" : "Document total";
+  const dep = stage === "Quote" ? `<div class="doc-trow"><span>Estimated deposit required to schedule</span><strong>${money(requiredDeposit(j))}</strong></div>` : "";
+  return `<div class="doc-totals" data-testid="doc-totals">
+    <div class="doc-trow"><span>Labor</span><strong data-testid="doc-labor-total">${typeof laborTotalText === "function" ? laborTotalText(j) : money(laborTotalOf(j))}</strong></div>
+    ${(j.services || []).length ? `<div class="doc-trow"><span>Services</span><strong>${money(serviceTotalOf(j))}</strong></div>` : ""}
+    <div class="doc-trow"><span>Parts</span><strong>${money(partsTotal(j))}</strong></div>
+    ${addons.taxEnabled || addons.tax ? `<div class="doc-trow"><span>${esc(addons.taxLabel || "Sales tax")}${addons.taxAppliesNote ? " " + esc(addons.taxAppliesNote) : (addons.taxRate ? " (" + addons.taxRate + "%)" : "")}</span><strong>${money(addons.tax)}</strong></div>` : ""}
+    <div class="doc-trow doc-grand"><span>${esc(totalLab)}</span><strong data-testid="doc-grand-total">${ranged ? moneyRange(lo, hi) : money(lo)}</strong></div>
+    ${cardPct > 0 ? `<p class="muted-copy" data-testid="doc-card-note">Card payments add a ${esc(String(cardPct))}% fee: total by card ${byCard}</p>` : ""}
+    ${dep}
+  </div>`;
+}
+
+function prepareSendText(j) {
+  const stage = docStage(j);
+  const kind = stage === "Quote" ? "quote" : "estimate";
+  const num = (typeof jobLabel === "function") ? jobLabel(j) : (stage + "-" + (j.jobNumber || ""));
+  const total = (typeof documentTotalText === "function") ? documentTotalText(j) : money(jobAmount(j));
+  const lo = jobAmount(j);
+  const hi = (typeof jobAmountMax === "function") ? jobAmountMax(j) : lo;
+  const cardPct = (typeof companyCardFeePct === "function") ? companyCardFeePct() : 3;
+  const feeLo = (typeof cardFeeOn === "function") ? cardFeeOn(lo) : 0;
+  const feeHi = (typeof cardFeeOn === "function") ? cardFeeOn(hi) : 0;
+  const byCard = (typeof showLaborRangeTotals === "function" && showLaborRangeTotals(j)) ? moneyRange(lo + feeLo, hi + feeHi) : money(lo + feeLo);
+  const unit = [j.boat, j.motor].filter(Boolean).join(" / ");
+  const valid = docValidThrough(j);
+  const co = (typeof companyData === "function") ? companyData() : {};
+  const shop = (co && co.businessName) || "American Outboard Motors";
+  const lines = [];
+  lines.push("Hi " + (j.customerName || "there") + ",");
+  lines.push("");
+  lines.push("Here is " + kind + " " + num + (unit ? " for your " + unit : "") + ".");
+  lines.push("");
+  lines.push((stage === "Quote" ? "Quoted total: " : "Estimated total: ") + total + ".");
+  if (cardPct > 0) lines.push("Card payments add a " + cardPct + "% fee (total by card " + byCard + ").");
+  if (stage === "Quote") lines.push("Estimated deposit required to schedule: " + money(requiredDeposit(j)) + ".");
+  lines.push("");
+  if (stage === "Estimate") {
+    lines.push("This is a non-binding estimate — final price may vary based on inspection and parts availability.");
+    if (valid) lines.push("Valid for 30 days (through " + fmtDate(valid) + ").");
+  } else if (valid) {
+    lines.push("This quote is valid through " + fmtDate(valid) + ".");
+  }
+  lines.push("");
+  lines.push("Thanks,");
+  lines.push(shop);
+  return lines.join("\n");
+}
+
+function closePrepareSend() {
+  const el = document.getElementById("prepareSendModal");
+  if (el) el.remove();
+}
+
+function copyPrepareSend() {
+  const box = document.getElementById("prepareSendText");
+  if (!box) return;
+  const text = box.value;
+  const done = () => {
+    const btn = document.getElementById("copy-send-text");
+    if (btn) { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy text"; }, 1400); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {
+      box.select();
+      try { document.execCommand("copy"); done(); } catch (e) { /* ignore */ }
+    });
+  } else {
+    box.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* ignore */ }
+  }
+}
+
+function openPrepareSend(id) {
+  const j = jobs.find(x => x.id === id);
+  if (!j) return;
+  closePrepareSend();
+  const stage = docStage(j);
+  const cust = (typeof customers !== "undefined" ? customers : []).find(c => c.id === j.customerId) || {};
+  const email = (cust.email || j.email || "").trim();
+  const num = jobLabel(j);
+  const subject = encodeURIComponent((stage === "Quote" ? "Quote " : "Estimate ") + num + " from American Outboard Motors");
+  const body = encodeURIComponent(prepareSendText(j));
+  const mailto = email ? ("mailto:" + encodeURIComponent(email) + "?subject=" + subject + "&body=" + body) : "";
+  const wrap = document.createElement("div");
+  wrap.id = "prepareSendModal";
+  wrap.className = "work-modal-wrap";
+  wrap.setAttribute("data-testid", "prepare-send-modal");
+  wrap.innerHTML = `
+    <div class="work-modal send-modal" role="dialog" aria-modal="true" aria-labelledby="prepareSendTitle">
+      <h2 id="prepareSendTitle">Prepare to send ${esc(num)}</h2>
+      <p>Copy this summary into an email or text. Save the PDF from <strong>Print / Save PDF</strong> and attach it if you are emailing.</p>
+      <label for="prepareSendText">Message</label>
+      <textarea id="prepareSendText" data-testid="prepare-send-text" rows="12" readonly>${esc(prepareSendText(j))}</textarea>
+      <div class="doc-actions" style="justify-content:flex-start;margin-top:0.85rem">
+        <button class="btn" type="button" id="copy-send-text" data-testid="copy-send-text" onclick="copyPrepareSend()">Copy text</button>
+        ${mailto ? `<a class="btn secondary" data-testid="mailto-send" href="${mailto}">Email customer</a>` : `<span class="muted-copy">No customer email on file.</span>`}
+        <button class="btn secondary" type="button" onclick="closePrepareSend()">Close</button>
+      </div>
+    </div>`;
+  wrap.addEventListener("click", ev => { if (ev.target === wrap) closePrepareSend(); });
+  document.body.appendChild(wrap);
+}
+
+document.addEventListener("keydown", function prepareSendEscape(ev) {
+  if (ev.key === "Escape") closePrepareSend();
+});

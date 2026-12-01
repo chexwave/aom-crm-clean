@@ -189,6 +189,38 @@ function laborRate(l) {
   return shopRates().tech;
 }
 function quotedHours(l) { return parseFloat(l && l.hours) || 0; }
+function quotedHoursMax(l) {
+  const lo = quotedHours(l);
+  const hi = parseFloat(l && l.hoursMax);
+  if (l && l.hoursMax != null && l.hoursMax !== "" && !isNaN(hi) && hi > lo + 1e-9) return hi;
+  return lo;
+}
+function laborHasRange(l) { return quotedHoursMax(l) > quotedHours(l) + 1e-9; }
+function jobHasLaborRange(j) { return !!(j && (j.labor || []).some(laborHasRange)); }
+function showLaborRangeTotals(j) {
+  if (!j || usesBilledHours(j)) return false;
+  const st = docStage(j);
+  if (st === "Invoice" || st === "Archive") return false;
+  return jobHasLaborRange(j);
+}
+function formatHours(n) {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  if (v % 1 === 0) return String(v);
+  return v.toLocaleString("en-US", { minimumFractionDigits: (Math.round(v * 10) % 10 === 0 ? 1 : 2), maximumFractionDigits: 2 });
+}
+function hoursRangeText(l) {
+  if (laborHasRange(l)) return formatHours(quotedHours(l)) + "–" + formatHours(quotedHoursMax(l)) + " hrs";
+  return formatHours(quotedHours(l)) + " hrs";
+}
+function normalizeLaborHours(l) {
+  if (!l) return l;
+  const lo = parseFloat(l.hours);
+  l.hours = isNaN(lo) ? 0 : lo;
+  const hi = parseFloat(l.hoursMax);
+  if (l.hoursMax === "" || l.hoursMax == null || isNaN(hi) || hi <= l.hours + 1e-9) delete l.hoursMax;
+  else l.hoursMax = hi;
+  return l;
+}
 function billedHoursOf(l) {
   if (l && l.billedHours != null && l.billedHours !== "") return Math.max(0, parseFloat(l.billedHours) || 0);
   return quotedHours(l);
@@ -200,18 +232,48 @@ function laborHoursForTotal(l, j) {
   return usesBilledHours(j) ? billedHoursOf(l) : quotedHours(l);
 }
 function laborAmount(l, j) { return laborHoursForTotal(l, j) * laborRate(l); }
+function laborAmountMax(l, j) {
+  if (j && usesBilledHours(j)) return laborAmount(l, j);
+  return quotedHoursMax(l) * laborRate(l);
+}
 function serviceAmount(l) { return (parseFloat(l && l.qty) || 1) * (parseFloat(l && l.amount) || 0); }
 function partAmount(l) { return (parseFloat(l && l.qty) || 0) * (parseFloat(l && l.price) || 0); }
 function partsTotal(j) { return (j.parts || []).reduce((s, l) => s + partAmount(l), 0); }
 function laborTotalOf(j) { return (j.labor || []).reduce((s, l) => s + laborAmount(l, j), 0); }
+function laborTotalOfMax(j) { return (j.labor || []).reduce((s, l) => s + laborAmountMax(l, j), 0); }
 function serviceTotalOf(j) { return (j.services || []).reduce((s, l) => s + serviceAmount(l), 0); }
 function jobSubtotal(j) { return laborTotalOf(j) + serviceTotalOf(j) + partsTotal(j); }
+function jobSubtotalMax(j) { return laborTotalOfMax(j) + serviceTotalOf(j) + partsTotal(j); }
 function jobAmount(j) {
   const base = jobSubtotal(j);
   if (typeof companyDocumentAddons === "function") {
     return Math.round((base + companyDocumentAddons(j, base).total) * 100) / 100;
   }
   return base;
+}
+function jobAmountMax(j) {
+  if (!showLaborRangeTotals(j)) return jobAmount(j);
+  const base = jobSubtotalMax(j);
+  if (typeof companyDocumentAddons === "function") {
+    return Math.round((base + companyDocumentAddons(j, base).total) * 100) / 100;
+  }
+  return base;
+}
+function moneyRange(lo, hi) {
+  const a = Math.round((parseFloat(lo) || 0) * 100) / 100;
+  const b = Math.round((parseFloat(hi) || 0) * 100) / 100;
+  if (Math.abs(b - a) < 0.005) return money(a);
+  return money(a) + " – " + money(b);
+}
+function documentTotalText(j) {
+  return showLaborRangeTotals(j) ? moneyRange(jobAmount(j), jobAmountMax(j)) : money(jobAmount(j));
+}
+function laborTotalText(j) {
+  return showLaborRangeTotals(j) ? moneyRange(laborTotalOf(j), laborTotalOfMax(j)) : money(laborTotalOf(j));
+}
+function lineLaborAmountText(l, j) {
+  if (showLaborRangeTotals(j) && laborHasRange(l)) return moneyRange(laborAmount(l, j), laborAmountMax(l, j));
+  return money(laborAmount(l, j));
 }
 function timesheetHours(j) { return (j.timesheets || []).reduce((s, t) => s + (parseFloat(t.hours) || 0), 0); }
 function isOrderPartsLine(l) { return (l && (l.desc || "").toLowerCase()) === "order parts"; }
@@ -457,10 +519,16 @@ function enrichSeedIfNeeded(force) {
 
   if (rivera) {
     rivera.stage = "Estimate";
+    (rivera.labor || []).forEach(l => {
+      if ((l.desc || "") === "Winterize Labor" && (l.hoursMax == null || l.hoursMax === "")) l.hoursMax = 4;
+    });
     rivera.history = [{ at: "2026-10-12T12:00:00Z", event: "Estimate created", detail: "Winterize and electronics work started as an estimate.", by: "Shop" }];
   }
   if (hale) {
     hale.stage = "Quote";
+    (hale.labor || []).forEach(l => {
+      if ((l.desc || "").toLowerCase() === "water pump" && (l.hoursMax == null || l.hoursMax === "")) l.hoursMax = 4;
+    });
     hale.parts.forEach((p, i) => { if (i < 3) p.orderStatus = "needs-ordering"; });
     hale.history = [
       { at: "2026-10-22T12:00:00Z", event: "Estimate created", detail: "Repair and winterize estimate opened.", by: "Shop" },
@@ -1702,12 +1770,12 @@ function addQuoteService() {
   const div = document.getElementById("quote-services");
   if (!div) return;
   const row = document.createElement("div");
-  row.className = "line";
+  row.className = "line services est-line";
   row.style.marginBottom = "0.4rem";
   row.innerHTML = `
-    <input name="serviceQty" type="number" step="1" value="1" style="width:60px" placeholder="Qty">
-    <input name="serviceDesc" placeholder="Service description" style="flex:1">
-    <input name="serviceAmount" type="number" step="0.01" placeholder="Amount" style="width:90px">
+    <input name="serviceQty" type="number" step="1" value="1" style="width:60px" placeholder="Qty" autocomplete="off">
+    <input name="serviceDesc" placeholder="Service description" style="flex:1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-form-type="other">
+    <input name="serviceAmount" type="number" step="0.01" placeholder="Amount" style="width:90px" autocomplete="off">
     <button type="button" class="btn secondary" onclick="this.parentElement.remove()" style="padding:0.2rem 0.4rem">×</button>`;
   div.appendChild(row);
 }
@@ -1728,8 +1796,15 @@ function createQuote(e) {
   const workGroups = f.getAll("workGroups");
   const labor = [];
   const hours = f.getAll("laborHours");
+  const hoursMax = f.getAll("laborHoursMax");
   const ldescs = f.getAll("laborDesc");
-  hours.forEach((h, i) => { if (h && ldescs[i]) labor.push({ hours: parseFloat(h) || 0, desc: ldescs[i], rate: shopRates().tech, source: "desk" }); });
+  hours.forEach((h, i) => {
+    if (h && ldescs[i]) {
+      const rec = { hours: parseFloat(h) || 0, desc: ldescs[i], rate: shopRates().tech, source: "desk" };
+      if (hoursMax[i]) rec.hoursMax = hoursMax[i];
+      labor.push(normalizeLaborHours(rec));
+    }
+  });
   const services = [];
   const sq = f.getAll("serviceQty");
   const sd = f.getAll("serviceDesc");

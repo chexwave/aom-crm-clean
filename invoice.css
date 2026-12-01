@@ -307,3 +307,47 @@ body.pinv-editing .pinv-editable { background: #FFFBEA; box-shadow: 0 0 0 1.5pt 
 .pinv-cardnote em { font-style: normal; font-weight: 650; color: #3C3B6E; }
 .pinv-kind.fee { background: #3C3B6E; color: #fff; }
 .pinv-ledger tr[data-testid="card-fee-line"] td { background: #F7F8FC; }
+
+
+/* Estimate and Quote print variants */
+.pinv-pill.estimate { color: var(--navy); border-color: var(--navy); background: #EEEEF7; }
+.pinv-pill.quote { color: #fff; border-color: var(--navy); background: var(--navy); }
+.pinv-strip-estimate, .pinv-strip-quote { grid-template-columns: 1.2fr 1fr 1.15fr 0.95fr 1.25fr; }
+.pinv-banner {
+  margin: 0 0 0.14in;
+  padding: 6pt 10pt;
+  background: #F4F6FB;
+  border-left: 3.5pt solid #B22234;
+  border-radius: 3pt;
+  font-size: 8.4pt;
+  font-weight: 700;
+  color: #1B1E2B;
+  line-height: 1.4;
+}
+.pinv-banner-quote { border-left-color: #3C3B6E; }
+.pinv-approve {
+  border: 1.1pt solid var(--navy);
+  border-radius: 4pt;
+  padding: 8pt 10pt 10pt;
+  background: #F8F9FB;
+  break-inside: avoid;
+}
+.pinv-approve-copy {
+  font-weight: 700;
+  font-size: 9pt;
+  color: var(--navy);
+  margin: 0 0 10pt !important;
+  line-height: 1.4;
+}
+.pinv-trow.pinv-deposit { font-weight: 800; color: var(--navy); }
+.pinv-kind-estimate .pinv-due, .pinv-kind-quote .pinv-due { background: #EEEEF7; color: var(--navy); }
+.pinv-kind-estimate .pinv-due strong, .pinv-kind-quote .pinv-due strong { color: var(--navy); }
+
+.pinv-kind-estimate .pinv-totals,
+.pinv-kind-quote .pinv-totals { flex: 0 0 3.55in; }
+.pinv-kind-estimate .pinv-due strong,
+.pinv-kind-quote .pinv-due strong { font-size: 13pt; letter-spacing: 0; }
+.pinv-kind-estimate .pinv-trow.pinv-total .num,
+.pinv-kind-quote .pinv-trow.pinv-total .num { font-size: 10.5pt; }
+.pinv-kind-estimate .pinv-table.pinv-labor tfoot .num,
+.pinv-kind-quote .pinv-table.pinv-labor tfoot .num { white-space: nowrap; }

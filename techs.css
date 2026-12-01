@@ -160,7 +160,7 @@
 .asg-badge.asg-go { color: #0B4F2C; background: #EAF6EF; border: 1px solid #9DCDB1; }
 .asg-badge.asg-ok { color: #5A6A7C; background: #EEF1F5; border: 1px solid #D5DCE6; }
 
-.line.labor-tech { grid-template-columns: 46px 1fr 120px 62px 22px; }
+.line.labor-tech { grid-template-columns: auto minmax(260px, 1fr) 140px minmax(7.5rem, auto) 22px; align-items: start; }
 .line.labor-tech select {
   font: inherit;
   font-size: 11.5px;
@@ -176,8 +176,10 @@
 .co-techs .tech-dot { margin-right: 0.2rem; }
 
 @media (max-width: 800px) {
-  .line.labor-tech { grid-template-columns: 46px 1fr 62px 22px; }
+  .line.labor-tech { grid-template-columns: auto minmax(0, 1fr) minmax(6.5rem, auto) 22px; }
   .line.labor-tech select { grid-column: 1 / -1; }
+  .line.labor-tech .line-desc,
+  .line.labor-tech input.line-desc { min-width: 0; }
   .tech-card-stats, .tech-detail-stats { grid-template-columns: 1fr 1fr 1fr; }
   .queue-form { width: 100%; }
 }

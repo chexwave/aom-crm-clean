@@ -29,7 +29,7 @@ id, punchId, jobNumber          // jobNumber is the stable numeric id, e.g. J-10
 stage                           // one of the five stages above
 customerId, customerName, customerNumber
 boat, motor, year, sn, family, received, created, workGroups[], note
-labor[]    { hours, desc, rate, source, billedHours, tech }  // hours = quoted; billedHours set at invoice review; source: desk | timesheet | system; tech = person for this line (optional; defaults to assignedTo)
+labor[]    { hours, hoursMax, desc, rate, source, billedHours, tech }  // hours = quoted, or the low end of a range; hoursMax = optional high-end hours on an Estimate or Quote (e.g. 2–4 hrs). Omit or leave blank when there is a single hours value. billedHours is set at invoice review as a single exact number (default = quoted / low-end hours); source: desk | timesheet | system; tech = person for this line (optional; defaults to assignedTo)
 services[] { qty, desc, amount }
 parts[]    { qty, desc, price, sku, catalogId, orderStatus }  // none | needs-ordering | ordered | received  (needsOrder kept only for older records)
 assignedTo                      // primary technician name: "AOM Shop", "Bill", "Dora", "Jeremy", or "Michael" (first real tech, for older builds)
@@ -52,7 +52,8 @@ Display number is **`{Prefix}-{NNNNN}`**, with abbreviated prefixes **EST**, **Q
 ## Money rules
 
 - **Labor value** uses shop rates from Company settings (defaults: Tech $125/hr, Bench $100/hr, Sea Trial $150/hr). Lines default to the tech rate unless a rate is set.
-- **Document total** before invoicing = quoted labor + services + parts (parts may still be $0, flagged “price needed”). After invoicing, labor uses **billed hours**, which the shop sets on the invoice review (default = quoted hours).
+- **Document total** before invoicing = quoted labor + services + parts (parts may still be $0, flagged “price needed”). After invoicing, labor uses **billed hours**, which the shop sets on the invoice review (default = quoted hours, the low end if a range was given).
+- **Optional labor hour ranges:** a labor line may include `hoursMax` greater than `hours` (for example 2–4 hrs). On an Estimate or Quote the line and the document total then show a low–high range at that line’s rate (e.g. Labor `$250.00 – $500.00`, Estimated Total `$410.20 – $660.20`). Parts, services, and **6% sales tax on parts** stay exact. The **3% card-fee** total is also shown as a range. When no labor line has a range, totals stay ordinary single numbers. The required deposit still follows the usual rule (priced parts total, or 1 hour of labor if there are no priced parts) and does not use the high end of a labor range. At invoice review, billed hours are always a single exact number the shop chooses.
 - **Required deposit** (Quote → Sales Order) = total parts price if priced parts are on the quote; if no parts are listed, or parts are listed but still unpriced (total $0), the default is **N hours of labor at the tech rate** (N and the rate come from Company settings; the starting values are 1 hour at $125). A user may override, and must record who, when, and why.
 - **Deposits and payments** are manual: date, amount, method, and an optional note. Deposits count toward the amount paid. **Before an invoice exists, a deposit shows as a credit on the customer.**
 - **Amount due** (once invoiced) = invoice total (using billed labor) − deposits − payments. If this is positive, the customer **balance is negative** (they owe that amount). When fully paid, the invoice is marked Paid and the customer balance is **$0 or a positive credit**.
@@ -309,7 +310,9 @@ Official manufacturer home pages may be seeded when they have been checked. Cate
 
 ## Printable invoice (added Nov 29, 2026)
 
-- Print view: `invoice.html?id=<doc id>` (Letter size, opens in a new tab from the invoice record, the archive record, the Invoice document page, and invoice review). `&draft=1&bh=<line>:<hours>,...` shows an unsaved preview from invoice review using the hours typed there; nothing is saved.
+- Print view: `invoice.html?id=<doc id>` (Letter size, opens in a new tab). For **Invoice** and **Archive** records the layout is unchanged (record page, Invoice document page, invoice review, including `&draft=1&bh=<line>:<hours>,...` unsaved preview). The same URL also prints **Estimates** (`EST-…`) and **Quotes** (`QTE-…`) with the same Letter design, tailored by stage. Estimate and Quote Work pages have **Print / Save PDF** and **Prepare to send** (a copyable email/text summary plus a `mailto:` link when the customer has an email; there is no email-sending backend). Printed estimates and quotes never include a payment remittance stub or a PAID stamp, and they never show past owners’ history.
+- **Estimate** print: clear ESTIMATE banner, “Non-binding estimate — final price may vary based on inspection and parts availability,” Estimated Total (or low–high range), and a “Valid for 30 days” date (through today + 30 days, or `validUntil` if set).
+- **Quote** print: clear QUOTE banner, valid-until date, Estimated Deposit required to schedule (parts cost, or 1 hour of labor), and a Customer Approval signature & date box: “I authorize American Outboard Motors to perform the work above and agree to the deposit & terms.”
 - Optional fields the invoice reads (all optional; nothing breaks if missing):
   - `labor[].tech` — technician for one labor line (defaults to `assignedTo`)
   - `invoiceNotes` — "Notes for the customer" typed in the print view (saved to that record only, with a history entry)
@@ -324,5 +327,5 @@ Official manufacturer home pages may be seeded when they have been checked. Cate
 - **Several contacts:** `customer.phones[]`, `customer.emails[]`, `customer.addresses[]`, each `{ label, value, primary }`. `customer.phone/email/address` always mirror the primary one (the invoice reads these).
 - **Engine hours:** `motor.hours[]` = `{ date, hours, source, recordId, by, note }`. Latest hours = newest reading. Hours since last service = latest − hours at the last finished record (stage Invoice or later).
 - **Records with no unit:** `boatId: ""` and `motorIds: []` is valid (parts or counter work). A boat with zero motors and a loose motor with no boat are valid too. Record pages show one plain line; the invoice leaves out the Boat/Motor box entirely, or titles it "Boat" or "Motor" as fits.
-- **Privacy:** past jobs from earlier owners show only inside the CRM. Invoices print only that record's own data.
+- **Privacy:** past jobs from earlier owners show only inside the CRM. Invoices, estimates, and quotes print only that record's own data.
 - Seed version flag `aom_profiles_v` = 2.

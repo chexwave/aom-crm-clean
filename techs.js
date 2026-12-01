@@ -684,16 +684,23 @@ function submitTechJobAssign(e, jobId, techId) {
 const _lineLaborTech = typeof lineLabor === "function" ? lineLabor : null;
 lineLabor = function(jid, i, l) {
   const j = jobs.find(x => x.id === jid);
-  const amt = (typeof laborAmount === "function") ? laborAmount(l, j) : ((parseFloat(l.hours) || 0) * ((j && l.rate) || (typeof shopRates === "function" ? shopRates().tech : 125)));
+  const amt = (typeof lineLaborAmountText === "function") ? lineLaborAmountText(l, j)
+    : ((typeof laborAmount === "function") ? money(laborAmount(l, j)) : money((parseFloat(l.hours) || 0) * ((j && l.rate) || (typeof shopRates === "function" ? shopRates().tech : 125))));
+  const hrsLabel = (typeof hoursRangeText === "function") ? hoursRangeText(l).replace(/ hrs$/, "") : String((typeof quotedHours === "function" ? quotedHours(l) : (l.hours || 0)));
+  const maxVal = (typeof laborHasRange === "function" && laborHasRange(l)) ? quotedHoursMax(l) : "";
   if (j && typeof linesLocked === "function" && linesLocked(j)) {
     const who = l.tech || j.assignedTo || "—";
-    return `<div class="line line-static labor-tech"><span>${typeof quotedHours === "function" ? quotedHours(l) : (l.hours || 0)}</span><span>${esc(l.desc || "Labor")}${typeof usesBilledHours === "function" && usesBilledHours(j) ? " · billed " + billedHoursOf(l) : ""}</span><span>${l.tech ? techDot(l.tech) + " " + esc(l.tech) : esc(who)}</span><span>${money(amt)}</span><span></span></div>`;
+    return `<div class="line line-static labor-tech"><span>${esc(hrsLabel)}</span><span class="line-desc">${esc(l.desc || "Labor")}${typeof usesBilledHours === "function" && usesBilledHours(j) ? " · billed " + billedHoursOf(l) : ""}</span><span>${l.tech ? techDot(l.tech) + " " + esc(l.tech) : esc(who)}</span><span class="line-amt">${amt}</span><span></span></div>`;
   }
   return `<div class="line labor-tech">
-    <input type="number" step="0.25" value="${l.hours || ""}" placeholder="hrs" onchange="updateLine('${jid}','labor',${i},'hours',this.value)">
-    <input value="${esc(l.desc || "")}" placeholder="Winterize, Snap..." onchange="updateLine('${jid}','labor',${i},'desc',this.value)">
+    <div class="hrs-range">
+      <input type="number" step="0.25" name="laborHours" value="${l.hours || ""}" placeholder="Hrs" data-testid="labor-hours" autocomplete="off" onchange="updateLine('${jid}','labor',${i},'hours',this.value)">
+      <span class="hrs-dash" aria-hidden="true">–</span>
+      <input type="number" step="0.25" name="laborHoursMax" class="hrs-max" value="${maxVal}" placeholder="Max" title="Optional high-end hours" data-testid="labor-hours-max" autocomplete="off" onchange="updateLine('${jid}','labor',${i},'hoursMax',this.value)">
+    </div>
+    <input class="line-desc" value="${esc(l.desc || "")}" placeholder="Labor description" autocomplete="off" onchange="updateLine('${jid}','labor',${i},'desc',this.value)">
     <select onchange="updateLine('${jid}','labor',${i},'tech',this.value)" title="Technician for this line" data-testid="labor-tech">${techSelectOptions(l.tech || "", "job")}</select>
-    <span style="font-size:12px;font-weight:700">${money(amt)}</span>
+    <span class="line-amt" style="font-size:12px;font-weight:700">${amt}</span>
     <button class="btn secondary" style="padding:0.2rem 0.3rem" onclick="removeLine('${jid}','labor',${i})">×</button>
   </div>`;
 };

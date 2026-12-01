@@ -1,11 +1,13 @@
-/* American Outboard Motors — printable invoice
+/* American Outboard Motors — printable invoice, estimate, and quote
    Used two ways:
    1. Inside the CRM (index.html): adds "Print / Save as PDF" buttons and shows the
       same invoice sheet on the Invoice document page.
-   2. As the dedicated print view (invoice.html?id=...): renders one invoice on a
+   2. As the dedicated print view (invoice.html?id=...): renders one document on a
       Letter-size sheet with print CSS (no app chrome, no wallpaper).
+      Estimate and Quote records use the same sheet, tailored by stage.
    Money always comes from the shared pipeline helpers (jobAmount, amountDue, ...)
-   so the printed numbers match the CRM. */
+   so the printed numbers match the CRM. invoice.html?id=INV-... (or any Invoice
+   / Archive id) keeps the same invoice layout as before. */
 
 const INV_DEFAULT_TERMS = [
   "Payment is due when this invoice is received unless other terms were agreed in writing.",
@@ -121,26 +123,64 @@ function invTimeRange(s) {
   return day + ", " + t(a) + (b && !isNaN(b) ? " – " + t(b) : "");
 }
 
+function invDocKind(j, opts) {
+  opts = opts || {};
+  if (opts.kind) return opts.kind;
+  const stage = (typeof docStage === "function") ? docStage(j) : (j && j.stage);
+  if (stage === "Estimate") return "estimate";
+  if (stage === "Quote") return "quote";
+  return "invoice";
+}
+function invAddDays(iso, n) {
+  const d = new Date(String(iso || invLocalToday()).slice(0, 10) + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function invValidThrough(j) {
+  if (j && j.validUntil) return String(j.validUntil).slice(0, 10);
+  if (typeof docValidThrough === "function") return docValidThrough(j);
+  const today = invLocalToday();
+  const rec = String((j && j.received) || "").slice(0, 10);
+  const base = rec && rec > today ? rec : today;
+  return invAddDays(base, 30);
+}
+function invMoneyRange(lo, hi, ranged) {
+  if (typeof moneyRange === "function" && ranged && Math.abs((hi || 0) - (lo || 0)) >= 0.005) return moneyRange(lo, hi);
+  return money(lo);
+}
+function invHoursRange(lo, hi, ranged) {
+  const fmt = (n) => (typeof formatHours === "function") ? formatHours(n) : String(Math.round((Number(n) || 0) * 100) / 100);
+  if (ranged && Math.abs((hi || 0) - (lo || 0)) >= 0.001) return fmt(lo) + "–" + fmt(hi);
+  return fmt(lo);
+}
+
 /* Build every number and label the sheet needs. opts.billed = { lineIndex: hours } for a draft preview. */
 function invoiceModel(j, opts) {
   opts = opts || {};
   const stage = docStage(j);
-  const draft = !!opts.draft || (stage !== "Invoice" && stage !== "Archive");
+  const kind = invDocKind(j, opts);
+  const draft = kind === "invoice" && (!!opts.draft || (stage !== "Invoice" && stage !== "Archive"));
   const billedMap = opts.billed || null;
   const cust = (typeof customers !== "undefined" ? customers : []).find(c => c.id === j.customerId) || {};
   const co = invCompany();
+  const rangedDoc = kind !== "invoice" && typeof jobHasLaborRange === "function" && jobHasLaborRange(j);
 
   const laborRows = [];
-  let laborTotal = 0, laborHrs = 0;
+  let laborTotal = 0, laborHrs = 0, laborTotalMax = 0, laborHrsMax = 0;
   (j.labor || []).forEach((l, i) => {
     let hrs;
     if (billedMap && billedMap[i] != null) hrs = Math.max(0, parseFloat(billedMap[i]) || 0);
+    else if (kind !== "invoice") hrs = quotedHours(l);
     else hrs = draft ? (l.billedHours != null && l.billedHours !== "" ? billedHoursOf(l) : quotedHours(l)) : laborHoursForTotal(l, j);
     const rate = laborRate(l);
     const amt = hrs * rate;
+    const hasRange = kind !== "invoice" && typeof laborHasRange === "function" && laborHasRange(l);
+    const hrsMax = hasRange ? quotedHoursMax(l) : hrs;
+    const amtMax = hrsMax * rate;
     laborTotal += amt; laborHrs += hrs;
-    if (isOrderPartsLine(l) && amt === 0) return;
-    laborRows.push({ desc: l.desc || "Labor", tech: l.tech || j.assignedTo || "AOM Shop", hrs, quoted: quotedHours(l), rate, rateName: invRateName(rate), amt, note: l.note || "" });
+    laborTotalMax += amtMax; laborHrsMax += hrsMax;
+    if (isOrderPartsLine(l) && amt === 0 && amtMax === 0) return;
+    laborRows.push({ desc: l.desc || "Labor", tech: l.tech || j.assignedTo || "AOM Shop", hrs, hrsMax, quoted: quotedHours(l), hasRange, rate, rateName: invRateName(rate), amt, amtMax, note: l.note || "" });
   });
   const partRows = (j.parts || []).map(l => ({
     num: invPartNumber(l), desc: l.desc || "Part", qty: parseFloat(l.qty) || 0,
@@ -151,11 +191,14 @@ function invoiceModel(j, opts) {
   }));
   const partsSum = partsTotal(j);
   const servicesSum = serviceTotalOf(j);
-  const subtotal = draft ? laborTotal + partsSum + servicesSum : (typeof jobSubtotal === "function" ? jobSubtotal(j) : (laborTotal + partsSum + servicesSum));
+  const subtotal = (kind !== "invoice" || draft) ? laborTotal + partsSum + servicesSum : (typeof jobSubtotal === "function" ? jobSubtotal(j) : (laborTotal + partsSum + servicesSum));
+  const subtotalMax = laborTotalMax + partsSum + servicesSum;
   const addons = (typeof companyDocumentAddons === "function") ? companyDocumentAddons(j, subtotal) : { tax: 0, taxRate: 0, taxEnabled: false, supplies: 0, environmental: 0, total: 0, suppliesOn: false, envOn: false, taxLabel: "Sales tax", suppliesLabel: "Shop supplies", envLabel: "Environmental fee" };
+  const addonsMax = (typeof companyDocumentAddons === "function") ? companyDocumentAddons(j, subtotalMax) : addons;
   const taxRate = addons.taxRate || 0;
   const tax = addons.tax || 0;
   const total = subtotal + (addons.total || 0);
+  const totalMax = subtotalMax + ((addonsMax && addonsMax.total) || 0);
   const deposits = (j.payments || []).filter(p => p.kind === "deposit");
   const others = (j.payments || []).filter(p => p.kind !== "deposit" && p.kind !== "fee");
   const feeLines = (j.payments || []).filter(p => p.kind === "fee");
@@ -166,10 +209,14 @@ function invoiceModel(j, opts) {
   const due = Math.round((total + unpaidFees - depSum - paySum) * 100) / 100;
   const cardPct = (typeof companyCardFeePct === "function") ? companyCardFeePct() : 3;
   const cardFeeOnTotal = cardPct > 0 ? Math.round(total * cardPct) / 100 : 0;
+  const cardFeeOnTotalMax = cardPct > 0 ? Math.round(totalMax * cardPct) / 100 : 0;
   const totalByCard = Math.round((total + cardFeeOnTotal) * 100) / 100;
+  const totalByCardMax = Math.round((totalMax + cardFeeOnTotalMax) * 100) / 100;
 
   let status, statusCls;
-  if (draft) { status = "Draft — not yet invoiced"; statusCls = "draft"; }
+  if (kind === "estimate") { status = "Non-binding estimate"; statusCls = "estimate"; }
+  else if (kind === "quote") { status = "Quote"; statusCls = "quote"; }
+  else if (draft) { status = "Draft — not yet invoiced"; statusCls = "draft"; }
   else if (due < -0.005) { status = "Paid — credit on account"; statusCls = "paid"; }
   else if (due <= 0.005) { status = "Paid in full"; statusCls = "paid"; }
   else if (depSum + paySum > 0) { status = "Partially paid — balance due"; statusCls = "partial"; }
@@ -178,25 +225,28 @@ function invoiceModel(j, opts) {
   const ts = (j.timesheets || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const done = ts.filter(t => t.jobComplete).map(t => t.date).pop() || "";
   const num = docNum(j);
+  const estNumber = ((typeof shopStagePrefix === "function") ? shopStagePrefix("Estimate") : "EST") + "-" + num;
+  const quoteNumber = ((typeof shopStagePrefix === "function") ? shopStagePrefix("Quote") : "QTE") + "-" + num;
+  const soNumber = ((typeof shopStagePrefix === "function") ? shopStagePrefix("Sales Order") : "SO") + "-" + num;
   const invNumber = draft ? "Draft" : (j.invoiceNumber || (((typeof shopInvoicePrefix === "function") ? shopInvoicePrefix() : "INV") + "-" + num));
-  const invDate = draft || !j.invoicedAt ? invLocalToday() : invIsoToLocalDate(j.invoicedAt);
+  const invDate = (kind !== "invoice" || draft || !j.invoicedAt) ? (kind !== "invoice" ? (invIsoToLocalDate(j.received) || invLocalToday()) : invLocalToday()) : invIsoToLocalDate(j.invoicedAt);
   const termsLabel = co.paymentTerms || "Due on receipt";
   const termsDays = parseInt(co.paymentTermsDays, 10);
   let dueDate = invDate;
   if (!isNaN(termsDays) && termsDays > 0) {
     const d = new Date(invDate + "T12:00:00"); d.setDate(d.getDate() + termsDays); dueDate = d.toISOString().slice(0, 10);
   }
+  const validThrough = invValidThrough(j);
   const approval = (j.approvals || [])[0] || null;
   const techs = [...new Set([j.assignedTo, ...ts.map(t => t.tech), ...laborRows.map(r => r.tech)].filter(Boolean))];
+  const depositRequired = (typeof requiredDeposit === "function") ? requiredDeposit(j) : 0;
 
   return {
-    j, stage, draft, cust, co, boat: invFindBoat(j), motor: invFindMotor(j),
-    laborRows, partRows, serviceRows, laborTotal, laborHrs, partsSum, servicesSum,
-    subtotal, taxRate, tax, total, addons, deposits, others, depSum, paySum, feeSum, feeLines, due,
-    cardPct, cardFeeOnTotal, totalByCard,
-    status, statusCls, ts, done, num, invNumber, invDate, termsLabel, dueDate, approval, techs,
-    soNumber: ((typeof shopStagePrefix === "function") ? shopStagePrefix("Sales Order") : "SO") + "-" + num,
-    quoteNumber: ((typeof shopStagePrefix === "function") ? shopStagePrefix("Quote") : "QTE") + "-" + num,
+    j, stage, kind, draft, rangedDoc, cust, co, boat: invFindBoat(j), motor: invFindMotor(j),
+    laborRows, partRows, serviceRows, laborTotal, laborHrs, laborTotalMax, laborHrsMax, partsSum, servicesSum,
+    subtotal, subtotalMax, taxRate, tax, total, totalMax, addons, addonsMax, deposits, others, depSum, paySum, feeSum, feeLines, due,
+    cardPct, cardFeeOnTotal, cardFeeOnTotalMax, totalByCard, totalByCardMax, depositRequired, validThrough,
+    status, statusCls, ts, done, num, invNumber, estNumber, quoteNumber, soNumber, invDate, termsLabel, dueDate, approval, techs,
     terms: (co.invoiceTerms != null && String(co.invoiceTerms).trim()) ? String(co.invoiceTerms) : INV_DEFAULT_TERMS,
     notes: j.invoiceNotes != null ? String(j.invoiceNotes) : ""
   };
@@ -228,8 +278,12 @@ function renderPrintableInvoice(j, opts) {
   const custAddr = invSplitAddress(c.address);
   const contact = [co.phone ? "Phone " + esc(co.phone) : "", co.email ? esc(co.email) : "", co.website ? esc(co.website) : ""].filter(Boolean);
   const money0 = n => money(n);
-  const dueLabel = m.due < -0.005 ? "Credit on account" : (m.draft ? "Estimated balance" : "Balance due");
-  const dueValue = m.due < -0.005 ? money0(-m.due) : money0(Math.max(0, m.due));
+  const kind = m.kind || "invoice";
+  const ranged = !!m.rangedDoc;
+  const dueLabel = kind === "estimate" || kind === "quote" ? "Estimated total"
+    : (m.due < -0.005 ? "Credit on account" : (m.draft ? "Estimated balance" : "Balance due"));
+  const dueValue = kind === "estimate" || kind === "quote" ? invMoneyRange(m.total, m.totalMax, ranged)
+    : (m.due < -0.005 ? money0(-m.due) : money0(Math.max(0, m.due)));
 
   // Vessel and engine
   const boatName = (b && [b.year, b.brand, b.model].filter(Boolean).join(" ")) || j.boat || "";
@@ -292,25 +346,28 @@ function renderPrintableInvoice(j, opts) {
     </table>
   </section>` : "";
 
+  const laborHrsLabel = ranged
+    ? invHoursRange(m.laborHrs, m.laborHrsMax, true) + " hours estimated"
+    : (kind === "invoice" ? invHours(m.laborRows.reduce((s, r) => s + r.hrs, 0)) + " hours billed" : invHours(m.laborHrs) + " hours");
   const laborTable = m.laborRows.length ? `
   <section class="pinv-section">
     <table class="pinv-table pinv-labor">
-      <colgroup><col style="width:4%"><col><col style="width:14%"><col style="width:11%"><col style="width:15%"><col style="width:14%"></colgroup>
+      <colgroup><col style="width:4%"><col><col style="width:${ranged ? "12%" : "14%"}"><col style="width:${ranged ? "12%" : "13%"}"><col style="width:${ranged ? "14%" : "15%"}"><col style="width:${ranged ? "22%" : "16%"}"></colgroup>
       <thead>
-        <tr class="pinv-cap"><th colspan="6"><span>Labor</span><em>${invHours(m.laborRows.reduce((s, r) => s + r.hrs, 0))} hours billed</em></th></tr>
+        <tr class="pinv-cap"><th colspan="6"><span>Labor</span><em>${laborHrsLabel}</em></th></tr>
         <tr><th class="c">#</th><th>Description</th><th>Technician</th><th class="r">Hours</th><th class="r">Rate</th><th class="r">Amount</th></tr>
       </thead>
       <tbody>${m.laborRows.map((r, i) => `
         <tr>
           <td class="c pinv-idx">${i + 1}</td>
-          <td>${esc(r.desc)}${Math.abs(r.hrs - r.quoted) > 0.001 && r.quoted ? `<span class="pinv-sub">Quoted ${invHours(r.quoted)} hrs · billed ${invHours(r.hrs)} hrs</span>` : ""}</td>
+          <td>${esc(r.desc)}${kind === "invoice" && Math.abs(r.hrs - r.quoted) > 0.001 && r.quoted ? `<span class="pinv-sub">Quoted ${invHours(r.quoted)} hrs · billed ${invHours(r.hrs)} hrs</span>` : (r.hasRange ? `<span class="pinv-sub">${invHoursRange(r.hrs, r.hrsMax, true)} hrs</span>` : "")}</td>
           <td>${esc(r.tech)}</td>
-          <td class="r num">${invHours(r.hrs)}</td>
+          <td class="r num">${r.hasRange ? invHoursRange(r.hrs, r.hrsMax, true) : invHours(r.hrs)}</td>
           <td class="r num"><span class="pinv-ratename">${esc(r.rateName)}</span> ${money0(r.rate)}<span class="pinv-unit">/hr</span></td>
-          <td class="r num">${money0(r.amt)}</td>
+          <td class="r num">${invMoneyRange(r.amt, r.amtMax, r.hasRange)}</td>
         </tr>`).join("")}
       </tbody>
-      <tfoot><tr><td colspan="5" class="r">Labor subtotal</td><td class="r num">${money0(m.laborTotal)}</td></tr></tfoot>
+      <tfoot><tr><td colspan="5" class="r">Labor subtotal</td><td class="r num">${invMoneyRange(m.laborTotal, m.laborTotalMax, ranged)}</td></tr></tfoot>
     </table>
   </section>` : "";
 
@@ -371,28 +428,55 @@ function renderPrintableInvoice(j, opts) {
   const groups = (j.workGroups || []).length ? `<span class="pinv-groups">${j.workGroups.map(g => `<span>${esc(g)}</span>`).join("")}</span>` : "";
   const workNote = (j.note || "").trim() ? `<p class="pinv-worknote">${esc(j.note)}</p>` : "";
 
+  const preTax = m.subtotal + ((m.addons && (m.addons.supplies + m.addons.environmental)) || 0);
+  const preTaxMax = m.subtotalMax + ((m.addonsMax && (m.addonsMax.supplies + m.addonsMax.environmental)) || 0);
   const totals = `
     <div class="pinv-totals">
       ${m.partRows.length ? `<div class="pinv-trow"><span>Parts <em class="pinv-soft">(${m.partRows.length} line${m.partRows.length === 1 ? "" : "s"})</em></span><span class="num">${money0(m.partsSum)}</span></div>` : ""}
-      ${m.laborRows.length ? `<div class="pinv-trow"><span>Labor <em class="pinv-soft">(${invHours(m.laborRows.reduce((s, r) => s + r.hrs, 0))} hrs)</em></span><span class="num">${money0(m.laborTotal)}</span></div>` : ""}
+      ${m.laborRows.length ? `<div class="pinv-trow"><span>Labor <em class="pinv-soft">(${ranged ? invHoursRange(m.laborHrs, m.laborHrsMax, true) : invHours(m.laborRows.reduce((s, r) => s + r.hrs, 0))} hrs)</em></span><span class="num">${invMoneyRange(m.laborTotal, m.laborTotalMax, ranged)}</span></div>` : ""}
       ${m.serviceRows.length ? `<div class="pinv-trow"><span>Services and shop charges</span><span class="num">${money0(m.servicesSum)}</span></div>` : ""}
-      ${m.addons && m.addons.suppliesOn ? `<div class="pinv-trow"><span>${esc(m.addons.suppliesLabel)}</span><span class="num">${money0(m.addons.supplies)}</span></div>` : ""}
-      ${m.addons && m.addons.envOn ? `<div class="pinv-trow"><span>${esc(m.addons.envLabel)}</span><span class="num">${money0(m.addons.environmental)}</span></div>` : ""}
-      <div class="pinv-trow pinv-rule"><span>Subtotal</span><span class="num">${money0(m.subtotal + ((m.addons && (m.addons.supplies + m.addons.environmental)) || 0))}</span></div>
+      ${m.addons && m.addons.suppliesOn ? `<div class="pinv-trow"><span>${esc(m.addons.suppliesLabel)}</span><span class="num">${invMoneyRange(m.addons.supplies, m.addonsMax && m.addonsMax.supplies, ranged)}</span></div>` : ""}
+      ${m.addons && m.addons.envOn ? `<div class="pinv-trow"><span>${esc(m.addons.envLabel)}</span><span class="num">${invMoneyRange(m.addons.environmental, m.addonsMax && m.addonsMax.environmental, ranged)}</span></div>` : ""}
+      <div class="pinv-trow pinv-rule"><span>Subtotal</span><span class="num">${invMoneyRange(preTax, preTaxMax, ranged)}</span></div>
       <div class="pinv-trow"><span>${esc((m.addons && m.addons.taxLabel) || "Sales tax")} <em class="pinv-soft">${m.addons && m.addons.taxEnabled ? ((m.taxRate ? m.taxRate + "%" : "") + (m.addons.taxAppliesNote || "")) : "(none applied)"}</em></span><span class="num">${money0(m.tax)}</span></div>
-      <div class="pinv-trow pinv-total"><span>Invoice total</span><span class="num">${money0(m.total)}</span></div>
-      ${m.cardPct > 0 ? `<div class="pinv-cardnote" data-testid="card-fee-note">Card payments add a ${esc(String(m.cardPct))}% fee: ${money0(m.cardFeeOnTotal)} <em>(total by card ${money0(m.totalByCard)})</em></div>` : ""}
-      <div class="pinv-trow"><span>Less deposits</span><span class="num">${m.depSum ? "−" + money0(m.depSum) : money0(0)}</span></div>
+      <div class="pinv-trow pinv-total"><span>${kind === "invoice" ? "Invoice total" : "Estimated total"}</span><span class="num" data-testid="doc-print-total">${invMoneyRange(m.total, m.totalMax, ranged)}</span></div>
+      ${m.cardPct > 0 ? `<div class="pinv-cardnote" data-testid="card-fee-note">Card payments add a ${esc(String(m.cardPct))}% fee: ${invMoneyRange(m.cardFeeOnTotal, m.cardFeeOnTotalMax, ranged)} <em>(total by card ${invMoneyRange(m.totalByCard, m.totalByCardMax, ranged)})</em></div>` : ""}
+      ${kind === "quote" ? `<div class="pinv-trow pinv-deposit" data-testid="quote-deposit"><span>Estimated deposit required to schedule</span><span class="num">${money0(m.depositRequired)}</span></div>` : ""}
+      ${kind === "invoice" ? `<div class="pinv-trow"><span>Less deposits</span><span class="num">${m.depSum ? "−" + money0(m.depSum) : money0(0)}</span></div>
       <div class="pinv-trow"><span>Less payments</span><span class="num">${m.paySum ? "−" + money0(m.paySum) : money0(0)}</span></div>
       <div class="pinv-due ${m.statusCls}"><span>${esc(dueLabel)}</span><strong class="num">${dueValue}</strong></div>
-      ${!m.draft && m.due <= 0.005 ? `<p class="pinv-paidnote">Paid in full${m.due < -0.005 ? ". A credit of " + money0(-m.due) + " stays on the customer’s account." : ". Thank you!"}</p>` : ""}
+      ${!m.draft && m.due <= 0.005 ? `<p class="pinv-paidnote">Paid in full${m.due < -0.005 ? ". A credit of " + money0(-m.due) + " stays on the customer’s account." : ". Thank you!"}</p>` : ""}` : `<div class="pinv-due ${m.statusCls}"><span>${esc(dueLabel)}</span><strong class="num">${dueValue}</strong></div>`}
     </div>`;
 
   const termsHtml = m.terms.split(/\n+/).filter(s => s.trim()).map(s => `<li>${esc(s.trim())}</li>`).join("");
 
+  const title = kind === "estimate" ? "Estimate" : kind === "quote" ? "Quote" : (m.draft ? "Invoice preview" : "Invoice");
+  const docNo = kind === "estimate" ? m.estNumber : kind === "quote" ? m.quoteNumber : m.invNumber;
+  const strip = kind === "estimate" ? `
+      ${invCell("Estimate #", esc(m.estNumber), "key")}
+      ${invCell("Date", esc(fmtDate(m.invDate)))}
+      ${invCell("Valid through", esc(fmtDate(m.validThrough)))}
+      ${invCell("Account #", esc(c.customerNumber || j.customerNumber || ""))}
+      ${invCell("Received", esc(invDateOnly(j.received)))}` : kind === "quote" ? `
+      ${invCell("Quote #", esc(m.quoteNumber), "key")}
+      ${invCell("Date", esc(fmtDate(m.invDate)))}
+      ${invCell("Valid until", esc(fmtDate(m.validThrough)))}
+      ${invCell("Account #", esc(c.customerNumber || j.customerNumber || ""))}
+      ${invCell("Deposit to schedule", money0(m.depositRequired))}` : `
+      ${invCell("Invoice #", esc(m.invNumber), "key")}
+      ${invCell("Invoice date", esc(fmtDate(m.invDate)))}
+      ${invCell("Terms", esc(m.termsLabel))}
+      ${invCell("Due date", esc(fmtDate(m.dueDate)))}
+      ${invCell("Account #", esc(c.customerNumber || j.customerNumber || ""))}
+      ${invCell("Sales order #", esc(m.soNumber))}
+      ${invCell("Quote #", esc(m.quoteNumber))}`;
+  const banner = kind === "estimate"
+    ? `<p class="pinv-banner" data-testid="est-banner">Non-binding estimate — final price may vary based on inspection and parts availability. Valid for 30 days (through ${esc(fmtDate(m.validThrough))}).</p>`
+    : (kind === "quote" ? `<p class="pinv-banner pinv-banner-quote" data-testid="quote-banner">This quote is valid until ${esc(fmtDate(m.validThrough))}.</p>` : "");
+
   return `
-  <article class="pinv pinv-${m.statusCls}" data-invoice="${esc(m.invNumber)}">
-    ${m.draft ? `<div class="pinv-watermark" aria-hidden="true">DRAFT</div>` : ""}
+  <article class="pinv pinv-${m.statusCls} pinv-kind-${kind}" data-invoice="${esc(docNo)}" data-doc-kind="${kind}">
+    ${m.draft && kind === "invoice" ? `<div class="pinv-watermark" aria-hidden="true">DRAFT</div>` : ""}
     <header class="pinv-head">
       <div class="pinv-brand">
         ${co.logo ? `<img class="pinv-logo" src="${esc(co.logo)}" alt="">` : invEmblem()}
@@ -406,22 +490,17 @@ function renderPrintableInvoice(j, opts) {
         </div>
       </div>
       <div class="pinv-title">
-        ${!m.draft && m.statusCls === "paid" ? `<div class="pinv-stamp" aria-hidden="true"><span>PAID</span><small>${esc(invDateOnly(allPays.length ? allPays[allPays.length - 1].date : m.invDate))}</small></div>` : ""}
-        <h2>${m.draft ? "Invoice preview" : "Invoice"}</h2>
+        ${kind === "invoice" && !m.draft && m.statusCls === "paid" ? `<div class="pinv-stamp" aria-hidden="true"><span>PAID</span><small>${esc(invDateOnly(allPays.length ? allPays[allPays.length - 1].date : m.invDate))}</small></div>` : ""}
+        <h2>${title}</h2>
         <span class="pinv-pill ${m.statusCls}">${esc(m.status)}</span>
         <div class="pinv-statusamt"><span>${esc(dueLabel)}</span><strong class="num">${dueValue}</strong></div>
       </div>
     </header>
     <div class="pinv-flagbar" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="pinv-strip">
-      ${invCell("Invoice #", esc(m.invNumber), "key")}
-      ${invCell("Invoice date", esc(fmtDate(m.invDate)))}
-      ${invCell("Terms", esc(m.termsLabel))}
-      ${invCell("Due date", esc(fmtDate(m.dueDate)))}
-      ${invCell("Account #", esc(c.customerNumber || j.customerNumber || ""))}
-      ${invCell("Sales order #", esc(m.soNumber))}
-      ${invCell("Quote #", esc(m.quoteNumber))}
+    <div class="pinv-strip pinv-strip-${kind}">
+      ${strip}
     </div>
+    ${banner}
 
     <div class="pinv-boxes${vessel ? "" : " pinv-boxes-2"}">
       <section class="pinv-box">
@@ -449,15 +528,15 @@ function renderPrintableInvoice(j, opts) {
     <div class="pinv-sumgrid">
       <div class="pinv-sumleft">
         <section class="pinv-box pinv-work">
-          <h3>Work performed ${groups}</h3>
+          <h3>${kind === "invoice" ? "Work performed" : "Scope of work"} ${groups}</h3>
           ${workNote}
-          ${workItems || merged ? `<ul class="pinv-worklog">${workItems}${merged}</ul>` : `<p class="pinv-soft">Work notes from the technician will appear here.</p>`}
+          ${kind === "invoice" ? (workItems || merged ? `<ul class="pinv-worklog">${workItems}${merged}</ul>` : `<p class="pinv-soft">Work notes from the technician will appear here.</p>`) : (workNote ? "" : `<p class="pinv-soft">${kind === "quote" ? "Quoted work is listed in the labor, parts, and services above." : "Estimated work is listed in the labor, parts, and services above."}</p>`)}
         </section>
         <section class="pinv-box pinv-notes${m.notes.trim() ? "" : " is-empty"}">
           <h3>Notes for the customer</h3>
-          <div class="pinv-editable" data-edit="notes" data-placeholder="Add a note for this invoice (optional).">${esc(m.notes)}</div>
+          <div class="pinv-editable" data-edit="notes" data-placeholder="Add a note for this ${kind === "invoice" ? "invoice" : kind} (optional).">${esc(m.notes)}</div>
         </section>
-        ${ledger}
+        ${kind === "invoice" || (m.depSum || m.paySum) ? ledger : ""}
       </div>
       ${totals}
     </div>
@@ -468,14 +547,24 @@ function renderPrintableInvoice(j, opts) {
       ${(co.paymentMethods && co.paymentMethods.length) ? `<p class="pinv-paymethods">We accept ${esc(co.paymentMethods.join(", ").replace(/, ([^,]*)$/, " and $1"))}.</p>` : ""}
     </section>
 
+    ${kind === "quote" ? `
+    <section class="pinv-sign pinv-approve" data-testid="quote-approval">
+      <p class="pinv-approve-copy">I authorize American Outboard Motors to perform the work above and agree to the deposit &amp; terms.</p>
+      <div class="pinv-signrow">
+        <div class="pinv-signline wide"><span>Customer approval signature</span></div>
+        <div class="pinv-signline"><span>Printed name</span></div>
+        <div class="pinv-signline short"><span>Date</span></div>
+      </div>
+    </section>` : (kind === "invoice" ? `
     <section class="pinv-sign">
       <div class="pinv-signrow">
         <div class="pinv-signline wide"><span>Customer signature</span><em>I have reviewed the work and charges on this invoice.</em></div>
         <div class="pinv-signline"><span>Printed name</span></div>
         <div class="pinv-signline short"><span>Date</span></div>
       </div>
-    </section>
+    </section>` : "")}
 
+    ${kind === "invoice" ? `
     <section class="pinv-stub">
       <div class="pinv-cut"><i></i><span>✂ Please detach and return this part with your payment</span><i></i></div>
       <div class="pinv-stubgrid">
@@ -499,7 +588,7 @@ function renderPrintableInvoice(j, opts) {
           </div>
         </div>
       </div>
-    </section>
+    </section>` : ""}
 
     <footer class="pinv-foot">
       <span>${esc(co.businessName || "American Outboard Motors")}${co.address ? " · " + esc(co.address) : ""}</span>
@@ -735,20 +824,23 @@ function invBootPrintView() {
   const root = document.getElementById("pinv-root");
   const j = (typeof jobs !== "undefined" ? jobs : []).find(x => x.id === id);
   if (!j) {
-    root.innerHTML = `<div class="pinv-missing"><h1>Invoice not found</h1><p>Open this page from an invoice in the CRM.</p><a href="index.html">Back to the CRM</a></div>`;
+    root.innerHTML = `<div class="pinv-missing"><h1>Document not found</h1><p>Open this page from an estimate, quote, or invoice in the CRM.</p><a href="index.html">Back to the CRM</a></div>`;
     return;
   }
   const opts = { draft: params.get("draft") === "1", billed: invParseBilled(params.get("bh")) };
   const render = () => {
     root.innerHTML = renderPrintableInvoice(j, opts);
     const m = invoiceModel(j, opts);
-    document.title = (m.draft ? "Invoice preview " : "Invoice " + m.invNumber + " ") + "— " + (j.customerName || "") + " — American Outboard Motors";
-    const label = (m.draft ? "Invoice preview" : "Invoice " + m.invNumber) + " · " + (j.customerName || "");
+    const kind = m.kind || "invoice";
+    const docNo = kind === "estimate" ? m.estNumber : kind === "quote" ? m.quoteNumber : m.invNumber;
+    const kindTitle = kind === "estimate" ? "Estimate " + docNo : kind === "quote" ? "Quote " + docNo : (m.draft ? "Invoice preview" : "Invoice " + m.invNumber);
+    document.title = kindTitle + " — " + (j.customerName || "") + " — American Outboard Motors";
+    const label = kindTitle + " · " + (j.customerName || "");
     let st = document.getElementById("pinv-page-style");
     if (!st) { st = document.createElement("style"); st.id = "pinv-page-style"; document.head.appendChild(st); }
     const q = s => '"' + String(s).replace(/["\\]/g, "") + '"';
     const coName = (invCompany().businessName || "American Outboard Motors");
-    st.textContent = `@page { @top-left { content: ${q(label + " (continued)")}; } @bottom-left { content: ${q(coName + " · " + (m.draft ? "Invoice preview" : "Invoice " + m.invNumber))}; } } @page :first { @top-left { content: none; } }`;
+    st.textContent = `@page { @top-left { content: ${q(label + " (continued)")}; } @bottom-left { content: ${q(coName + " · " + kindTitle)}; } } @page :first { @top-left { content: none; } }`;
     const tb = document.getElementById("pinv-toolbar-title");
     if (tb) tb.textContent = label;
     const back = document.getElementById("pinv-back");
