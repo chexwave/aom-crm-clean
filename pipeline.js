@@ -696,7 +696,7 @@ function promoteToSalesOrder(id) {
   if (!j.assignedTo) j.assignedTo = "AOM Shop";
   let detail = "Assigned to " + j.assignedTo + ".";
   if (j.assignedTo !== "AOM Shop") {
-    detail += " A full copy of this sales order will also be available to " + j.assignedTo + " (TimeChex later).";
+    detail += " A full copy of this sales order is also available in TimeChex to " + j.assignedTo + ".";
   } else {
     detail += " AOM Shop is the assignee only because no technician was assigned.";
   }
@@ -1095,7 +1095,7 @@ function renderHome() {
     </div>
     <div class="section">
       <h2>Hours already entered</h2>
-      <p class="muted-copy">Timesheet entries attached to sales orders. TimeChex will post these automatically. <em>TimeChex hours coming.</em></p>
+      <p class="muted-copy">Timesheet entries attached to sales orders, including hours imported from TimeChex.</p>
       <div class="labor-stats">
         <div><strong>${tsHours}</strong><span>Hours on timesheets</span></div>
         <div><strong>${quotedHours}</strong><span>Hours quoted on open work</span></div>
@@ -1309,7 +1309,7 @@ function renderJob(id) {
   const tsBlock = (stage === "Sales Order" || (j.timesheets || []).length) ? `
     <div class="section" id="timesheet-section">
       <h2>Timesheets</h2>
-      <p class="muted-copy">Entries from TimeChex will attach here. Until then, you can enter them by hand. A Job Complete flag tells the CRM this sales order is ready for invoicing.</p>
+      <p class="muted-copy">Entries from TimeChex attach here, and you can still enter them by hand. A Job Complete flag tells the CRM this sales order is ready for invoicing.</p>
       ${(j.timesheets || []).length ? `<table class="data-table"><thead><tr><th>Date</th><th>Tech</th><th>Hours</th><th>Flags</th><th>Notes</th></tr></thead><tbody>
         ${j.timesheets.map(t => `<tr>
           <td>${esc(fmtDate(t.date))}</td>

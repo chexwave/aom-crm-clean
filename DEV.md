@@ -79,3 +79,11 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - Sample sales order `j-mixed` (Taylor Brooks) is assigned to Jeremy and Bill on Dec 2, 2026 at 9:00 AM.
 - Script version tag: `cal2`.
 - Test scripts: `/workspace/aom/tools/crm_calendar.py` and `/workspace/aom/tools/crm_techs.py` (`--shots` also writes `/workspace/aom/screens/crm-cal2-*.png`).
+
+## Timesheets (TimeChex office view)
+- `timesheets.js` + `timesheets.css` — CRM Timesheets page in the same shell and nav. Techs punch in on the TimeChex phone app (updated later); the shop computer shows everyone's hours, sectioned by employee, then by day, then by customer / job.
+- Open from the sidebar Timesheets item, the TimeChex app-switcher button, the More menu, the Hub Tech Status tile, or `show('timesheets')`. There is no clock-in screen in the CRM.
+- Import from TimeChex accepts a TimeChex 1.0 book JSON (`kind: "timechex-book"`) or a `timechex-hours` packet, matches rows to CRM jobs, dedupes by punch UUID, and holds unmatched entries so they can be attached by hand.
+- Script version tag: `ts1`.
+- Storage: job time on `jobs[].timesheets[]` (`aom_jobs` + `aom_docs`); shop / break time in `aom_shop_timesheets`; unmatched imports in `aom_unmatched_timesheets`; imported punch IDs in `aom_timechex_import_ids`. Seed flag `aom_timesheets_v` = 1.
+- Test script: `/workspace/aom/tools/crm_timechex.py` (`--shots` writes `/workspace/aom/screens/crm-timesheets-*.png`).

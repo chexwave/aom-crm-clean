@@ -361,6 +361,7 @@ function renderHome() {
         </div>
         <p class="muted-copy">Active or next scheduled work for each technician. Click a name to open their page.</p>
         <div class="tile-body tech-list">${techRows}</div>
+        <a class="tile-go" href="#" onclick="event.preventDefault(); event.stopPropagation(); show('timesheets')">Open Timesheets →</a>
       </section>
 
       <section class="tile tile-company" onclick="show('company')">
@@ -804,8 +805,8 @@ function renderTech(selected) {
       <td><button type="button" class="linkish" onclick="openDoc('${j.id}')">${esc(jobLabel(j))}</button></td>
       <td>${esc(t.tech || j.assignedTo || "—")}</td>
       <td>${esc(String(t.hours || 0))}</td>
-      <td>${esc(t.note || "")}</td>
-    </tr>`).join("")}</tbody></table>` : `<p class="muted-copy">No timesheet records${tech ? " for " + esc(tech) : ""} yet. TimeChex will attach them to the sales order later.</p>`}
+      <td>${esc(t.notes || t.note || "")}</td>
+    </tr>`).join("")}</tbody></table>` : `<p class="muted-copy">No timesheet records${tech ? " for " + esc(tech) : ""} yet. Hours clocked in TimeChex show up here.</p>`}
   </section>
 
   <section class="card">
@@ -1466,8 +1467,7 @@ scheduleHeaderClock();
 hubComing = function(name) {
   if (name === "ShopChex") { show("shopchex"); return; }
   if (name === "TimeChex") {
-    toast("TimeChex is not connected yet. Timesheet records already attached to a sales order can be looked up on the Tech page.");
-    show("tech");
+    show("timesheets");
     return;
   }
   toast(name + " is coming.");

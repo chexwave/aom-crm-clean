@@ -184,14 +184,25 @@ function techScheduledHoursThisWeek(name, fromDate) {
   });
   return Math.round(hrs * 100) / 100;
 }
+function loadShopTimesheets() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("aom_shop_timesheets") || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch (e) { return []; }
+}
 function techLoggedHours(name, job) {
   let hrs = 0;
   const list = job ? [job] : (jobs || []);
   list.forEach(j => {
     (j.timesheets || []).forEach(t => {
-      if (t.tech === name || (!t.tech && j.assignedTo === name)) hrs += parseFloat(t.hours) || 0;
+      if (t.tech === name || t.techId && techNameOf(t.techId) === name || (!t.tech && j.assignedTo === name)) hrs += parseFloat(t.hours) || 0;
     });
   });
+  if (!job) {
+    loadShopTimesheets().forEach(t => {
+      if (t.tech === name || (t.techId && techNameOf(t.techId) === name)) hrs += parseFloat(t.hours) || 0;
+    });
+  }
   return Math.round(hrs * 100) / 100;
 }
 
@@ -971,8 +982,11 @@ function renderTechHours(t) {
   const rows = [];
   (jobs || []).forEach(j => {
     (j.timesheets || []).forEach(ts => {
-      if (ts.tech === t.name || (!ts.tech && j.assignedTo === t.name)) rows.push({ j, ts });
+      if (ts.tech === t.name || (ts.techId && techNameOf(ts.techId) === t.name) || (!ts.tech && j.assignedTo === t.name)) rows.push({ j, ts, shop: false });
     });
+  });
+  loadShopTimesheets().forEach(ts => {
+    if (ts.tech === t.name || (ts.techId && techNameOf(ts.techId) === t.name)) rows.push({ j: null, ts, shop: true });
   });
   rows.sort((a, b) => String(b.ts.date || "").localeCompare(String(a.ts.date || "")));
   const quoted = (jobs || []).reduce((s, j) => s + (jobHasTech(j, t.name) ? quotedHoursForTech(j, t.name) : 0), 0);
@@ -984,15 +998,18 @@ function renderTechHours(t) {
   return `
   <section class="section" data-testid="tech-hours">
     <h2>Timesheet / Hours log</h2>
-    <p class="muted-copy">Hours logged on sales orders for ${esc(t.name)}. This is the same log TimeChex will sync later. Quoted labor on their jobs: <strong>${quoted}</strong> hrs · Logged: <strong>${logged}</strong> hrs.</p>
+    <p class="muted-copy">Hours logged on sales orders and shop time for ${esc(t.name)}. Quoted labor on their jobs: <strong>${quoted}</strong> hrs · Logged: <strong>${logged}</strong> hrs. <a href="#" onclick="show('timesheets');return false">Open Timesheets</a></p>
     ${rows.length ? `<div class="work-table-wrap"><table class="data-table work-table">
       <thead><tr><th>Date</th><th>Record</th><th>Hours</th><th>Quoted on job</th><th>Notes</th></tr></thead>
-      <tbody>${rows.map(({ j, ts }) => {
-        const q = (j.labor || []).reduce((s, l) => s + (typeof quotedHours === "function" ? quotedHours(l) : (parseFloat(l.hours) || 0)), 0);
-        const flags = [ts.needParts ? "Needs parts" : "", ts.extraLabor ? "Extra labor" : "", ts.jobComplete ? "Job Complete" : ""].filter(Boolean).join(" · ");
+      <tbody>${rows.map(({ j, ts, shop }) => {
+        const q = j ? (j.labor || []).reduce((s, l) => s + (typeof quotedHours === "function" ? quotedHours(l) : (parseFloat(l.hours) || 0)), 0) : "—";
+        const flags = [shop || ts.kind === "shop" ? "Shop time" : "", ts.needParts ? "Needs parts" : "", ts.extraLabor ? "Extra labor" : "", ts.jobComplete ? "Job Complete" : "", ts.editedAt ? "Edited" : ""].filter(Boolean).join(" · ");
+        const label = shop || ts.kind === "shop" ? (ts.shopTask || "Shop time") : (typeof jobLabel === "function" ? jobLabel(j) : (j && j.jobNumber) || "Job");
+        const open = (!shop && j) ? `onclick="show('job','${j.id}')"` : "";
+        const when = (ts.start && ts.end) ? ` · ${ts.start}–${ts.end}` : "";
         return `<tr>
-          <td>${esc(typeof fmtDate === "function" ? fmtDate(ts.date) : ts.date)}</td>
-          <td><button type="button" class="linkish" onclick="show('job','${j.id}')">${esc(typeof jobLabel === "function" ? jobLabel(j) : j.jobNumber)}</button></td>
+          <td>${esc(typeof fmtDate === "function" ? fmtDate(ts.date) : ts.date)}${esc(when)}</td>
+          <td>${open ? `<button type="button" class="linkish" ${open}>${esc(label)}</button>` : esc(label)}</td>
           <td>${ts.hours}</td>
           <td>${q}</td>
           <td>${esc(ts.notes || ts.note || "")}${flags ? `<div class="meta">${esc(flags)}</div>` : ""}</td>
@@ -1001,7 +1018,7 @@ function renderTechHours(t) {
     </table></div>` : `<p class="muted-copy">No timesheet entries for ${esc(t.name)} yet.</p>`}
 
     <h3 class="hub-subhead" style="margin-top:1rem">Log time</h3>
-    <p class="muted-copy">Until TimeChex is connected, you can add an entry by hand. It is saved on the sales order, the same place TimeChex will write.</p>
+    <p class="muted-copy">You can still add an entry by hand here. It is saved on the sales order, the same place TimeChex imports write.</p>
     <form onsubmit="submitTechTime(event,'${esc(t.name)}','${esc(t.id)}')" data-testid="tech-time-form">
       <div class="asg-grid">
         <div><label>Sales order *</label><select name="docId" required><option value="">Choose a sales order</option>${jobOpts}</select></div>

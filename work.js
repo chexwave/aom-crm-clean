@@ -411,19 +411,19 @@ function renderJob(id) {
     </div>` : (j.assignedTo || (j.schedule && j.schedule.start) ? `<div class="section" id="schedule-section"><h2>Technician and schedule</h2><p>${esc(j.assignedTo || "—")} · ${j.schedule && j.schedule.start ? esc(fmtWhen(j.schedule.start)) : "Not scheduled"}${j.schedule && j.schedule.tentative ? " · Tentative" : ""}</p></div>` : "");
 
   const tsBlock = (stage === "Sales Order" || (j.timesheets || []).length) ? `
-    <div class="section" id="timesheet-section">
+    <div class="section" id="timesheet-section" data-testid="timesheet-section">
       <h2>Timesheet log</h2>
-      <p class="muted-copy">Timesheet hours are a separate log attached to this sales order. They do not change the labor lines automatically. When the invoice is created, the shop compares quoted hours with recorded hours and decides how much to bill. Until TimeChex is connected, you can enter entries by hand. A Job Complete flag tells the CRM this sales order is ready for invoicing.</p>
+      <p class="muted-copy">Timesheet hours are a separate log attached to this sales order. They do not change the labor lines automatically. When the invoice is created, the shop compares quoted hours with recorded hours and decides how much to bill. Entries also come from the TimeChex phone app (imported on the Timesheets page) or can be added by hand. A Job Complete flag tells the CRM this sales order is ready for invoicing — the shop still reviews hours before the invoice is created.</p>
       ${(j.timesheets || []).length ? `<table class="data-table"><thead><tr><th>Date</th><th>Tech</th><th>Hours</th><th>Flags</th><th>Notes</th></tr></thead><tbody>
-        ${j.timesheets.map(t => `<tr>
-          <td>${esc(fmtDate(t.date))}</td>
+        ${j.timesheets.map(t => `<tr data-testid="ts-row" data-id="${t.id || ""}">
+          <td>${esc(fmtDate(t.date))}${t.start && t.end ? `<div class="meta">${esc(t.start)}–${esc(t.end)}</div>` : ""}</td>
           <td>${esc(t.tech)}</td>
           <td>${t.hours}</td>
-          <td>${[t.needParts ? "Needs parts" : "", t.extraLabor ? "Extra labor" : "", t.jobComplete ? "Job Complete" : ""].filter(Boolean).join(" · ") || "—"}</td>
+          <td>${[t.needParts ? "Needs parts" : "", t.extraLabor ? "Extra labor" : "", t.jobComplete ? "Job Complete" : "", t.editedAt ? "Edited" : "", t.source === "timechex" || t.source === "timechex-manual" || t.source === "timechex-import" ? "TimeChex" : ""].filter(Boolean).join(" · ") || "—"}</td>
           <td>${esc(t.notes || "")}</td>
         </tr>`).join("")}
       </tbody></table>
-      <p class="muted-copy">Timesheet total: <strong>${timesheetHours(j)}</strong> hours · Quoted labor: <strong>${(j.labor || []).reduce((s, l) => s + quotedHours(l), 0)}</strong> hours</p>` : "<p class='muted-copy'>No timesheet entries yet.</p>"}
+      <p class="muted-copy">Timesheet total: <strong>${timesheetHours(j)}</strong> hours · Quoted labor: <strong>${(j.labor || []).reduce((s, l) => s + quotedHours(l), 0)}</strong> hours · <a href="#" onclick="show('timesheets');return false">Open Timesheets</a></p>` : "<p class='muted-copy'>No timesheet entries yet. <a href=\"#\" onclick=\"show('timesheets');return false\">Open Timesheets</a></p>"}
       ${stage === "Sales Order" && sub !== "Ready for invoicing" ? `
       <form onsubmit="submitTimesheet(event,'${j.id}')" data-testid="timesheet-form" style="margin-top:0.8rem">
         <div class="form-grid">

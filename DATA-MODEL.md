@@ -68,7 +68,38 @@ Display number is **`{Prefix}-{NNNNN}`**, with abbreviated prefixes **EST**, **Q
 
 ## Timesheets (TimeChex hooks)
 
-Timesheet entries live on the **sales order** as a **separate log**. They do not automatically add or change labor lines. Each entry can flag “needs parts” or “extra labor,” and can carry **Job Complete**. When the invoice is created, the shop compares quoted hours with recorded timesheet hours and chooses hours to bill. Until TimeChex is connected, entries can be added by hand in the CRM. TimeChex should post to the same `timesheets[]` list using the document’s `punchId` or `jobNumber`, and should show the technician a full copy of the sales order including the **parts need ordering** flag (`techFlags`).
+Timesheet entries live on the **sales order** as a **separate log**. They do not automatically add or change labor lines. Each entry can flag “needs parts” or “extra labor,” and can carry **Job Complete**. When the invoice is created, the shop compares quoted hours with recorded timesheet hours and chooses hours to bill. Entries can be added by hand in the CRM, and TimeChex posts to the same `timesheets[]` list using the document’s `punchId` or `jobNumber`. TimeChex shows the technician a full copy of the sales order including the **parts need ordering** flag (`techFlags`).
+
+### Timesheets page and TimeChex import (updated Nov 30, 2026)
+
+Techs punch in on the **TimeChex phone app**, not on the shop CRM computer. The CRM **Timesheets** page (`show('timesheets')`, also opened from the TimeChex app-switcher button) is the office view of those hours: sectioned by employee (Bill, Dora, Jeremy, Michael), then by day (newest first), then by customer / sales order. Each employee header shows total hours for the selected period, billable job hours, shop / non-billable hours, and break time.
+
+Job time lives on the sales order as `jobs[].timesheets[]` (saved to both `aom_jobs` and `aom_docs`). Shop / non-billable time and breaks that are not tied to a job live in `aom_shop_timesheets` and never become invoice labor. **Import from TimeChex** accepts a TimeChex 1.0 book (`kind: "timechex-book", version: 1, profile, sheets, punches, timestamps, customers, jobs, parts`) or a `timechex-hours` packet (`format` or `kind: "timechex-hours"`, with `lines` / `punches` / `hours`). Entries are matched to a CRM job by SO / WO / job number (`SO-10004`, `J-10004`, or the numeric job number when it is 5+ digits or has a prefix) or by the document’s `punchId`. Unmatched entries are kept in `aom_unmatched_timesheets` so they can be attached to a job by hand. Re-importing the same book is deduped by TimeChex punch / range UUID (stored as `importIds[]` and in `aom_timechex_import_ids`).
+
+Extended timesheet fields (all optional, older entries stay valid):
+
+```
+timesheets[] {
+  id, date, tech, hours, notes, needParts, extraLabor, jobComplete, source,
+  techId, start, end,           // start/end are HH:MM on `date`
+  kind,                         // job (default) | shop | break
+  shopTask, laborIndex, laborDesc,
+  billable,                     // false for shop time and breaks
+  parts[] { qty, desc, sku },   // parts logged from TimeChex
+  punchUuid, importIds[],       // TimeChex punch / range UUIDs (dedupe)
+  createdAt, editedAt,
+  editLog[] { at, by, field, from, to }
+}
+source: mock | manual | migration | timechex | timechex-manual | timechex-import
+
+aom_shop_timesheets[]          // same shape, kind: shop | break, billable: false
+aom_unmatched_timesheets[]     // imported entries that did not match a CRM job yet
+aom_timechex_import_ids[]      // punch / range UUIDs already imported (never double-count)
+```
+
+Hours are saved to the nearest minute (two decimal hours). Editing a note is always allowed. Hours / start / end cannot be changed once the sales order has been invoiced or archived; the billed hours on the invoice review stay in charge.
+
+The TimeChex phone app will later read and write this same `timesheets[]` list using the document’s `punchId` or `jobNumber`. Until that wiring is in place, hours are imported from a book / JSON file on the Timesheets page, and can still be added by hand on a sales order or on a tech’s Hours log. AOM Shop is a job bucket, not a person, and does not get a timesheet section.
 
 
 ## Moving back a stage
