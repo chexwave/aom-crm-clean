@@ -6,12 +6,13 @@ const CO_DAYS = [
 ];
 const CO_PHONE_LABELS = ["Main", "Shop", "Office", "Fax", "Other"];
 const CO_EMAIL_LABELS = ["Main", "Office", "Billing", "Parts", "Other"];
+const TECH_COLOR_PALETTE = ["#0B1F3A", "#1D4E89", "#C41E3A", "#0B6B3A", "#B45309", "#5B3A8C", "#0E7490", "#9F1239"];
 const DEFAULT_TECH_ROSTER = [
-  { id: "t-shop", name: "AOM Shop", active: true, locked: true },
-  { id: "t-bill", name: "Bill", active: true },
-  { id: "t-dora", name: "Dora", active: true },
-  { id: "t-jeremy", name: "Jeremy", active: true },
-  { id: "t-michael", name: "Michael", active: true }
+  { id: "t-shop", name: "AOM Shop", active: true, locked: true, color: "#0B1F3A", role: "Shop / Unassigned pool" },
+  { id: "t-bill", name: "Bill", active: true, color: "#1D4E89", role: "" },
+  { id: "t-dora", name: "Dora", active: true, color: "#C41E3A", role: "" },
+  { id: "t-jeremy", name: "Jeremy", active: true, color: "#0B6B3A", role: "" },
+  { id: "t-michael", name: "Michael", active: true, color: "#B45309", role: "" }
 ];
 const DEFAULT_PAY_METHODS = ["Cash", "Check", "Card", "Transfer", "Other"];
 const DEFAULT_STAGE_PREFIXES = {
@@ -235,7 +236,7 @@ function migrateCompany(saved) {
   DEFAULT_TECH_ROSTER.forEach(def => {
     if (!c.techs.some(t => String(t.name).trim() === def.name)) c.techs.push(Object.assign({}, def));
   });
-  c.techs.forEach(t => { if (t.name === "AOM Shop") t.locked = true; });
+  c.techs.forEach(t => ensureTechProfile(t, c.techs));
   if (!Array.isArray(c.paymentMethods) || !c.paymentMethods.length) c.paymentMethods = DEFAULT_PAY_METHODS.slice();
   if (!Array.isArray(c.history)) c.history = [];
   if (!c.jobPrefix) c.jobPrefix = "J";
@@ -341,6 +342,47 @@ function companyTechsForSelect(current) {
   const list = companyTechs(false);
   if (current && !list.includes(current)) list.push(current);
   return list;
+}
+function defaultTechAvailability() {
+  return { mon: true, tue: true, wed: true, thu: true, fri: true, sat: true, sun: false };
+}
+function nextTechColor(existing) {
+  const used = (existing || []).map(t => String(t.color || "").toLowerCase());
+  const pal = TECH_COLOR_PALETTE.find(c => !used.includes(c.toLowerCase()));
+  return pal || TECH_COLOR_PALETTE[(existing || []).length % TECH_COLOR_PALETTE.length];
+}
+function ensureTechProfile(t, all) {
+  if (!t || typeof t !== "object") return t;
+  const def = DEFAULT_TECH_ROSTER.find(d => d.name === t.name) || {};
+  if (!t.id) t.id = def.id || ("t-" + String(t.name || "tech").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString(36).slice(-4));
+  if (!t.color) t.color = def.color || nextTechColor(all || []);
+  if (t.role == null) t.role = def.role || (t.name === "AOM Shop" ? "Shop / Unassigned pool" : "");
+  if (t.phone == null) t.phone = "";
+  if (t.email == null) t.email = "";
+  if (t.hourlyRate == null || t.hourlyRate === undefined) t.hourlyRate = "";
+  if (t.notes == null) t.notes = "";
+  if (!t.availability || typeof t.availability !== "object") t.availability = defaultTechAvailability();
+  (typeof CO_DAYS !== "undefined" ? CO_DAYS : [["mon"],["tue"],["wed"],["thu"],["fri"],["sat"],["sun"]]).forEach(([k]) => {
+    if (t.availability[k] == null) t.availability[k] = k !== "sun";
+  });
+  if (!Array.isArray(t.timeOff)) t.timeOff = [];
+  if (t.name === "AOM Shop") t.locked = true;
+  if (t.active == null) t.active = true;
+  return t;
+}
+function companyTechRecords(includeInactive) {
+  const list = (companyData().techs || []).filter(t => t && t.name && (includeInactive || t.active !== false));
+  list.forEach(t => ensureTechProfile(t, list));
+  return list;
+}
+function findCompanyTech(idOrName) {
+  if (!idOrName) return null;
+  const key = String(idOrName).trim().toLowerCase();
+  return companyTechRecords(true).find(t => t.id === idOrName || String(t.name).toLowerCase() === key) || null;
+}
+function companyTechColor(idOrName) {
+  const t = findCompanyTech(idOrName);
+  return (t && t.color) || "#0B1F3A";
 }
 function companyPayMethods() {
   const list = (companyData().paymentMethods || []).map(x => String(x).trim()).filter(Boolean);
@@ -725,21 +767,26 @@ function renderCompanyDocuments(c) {
 
 function renderCompanyTeam(c) {
   const rows = (c.techs || []).map(t => {
+    ensureTechProfile(t, c.techs);
     const locked = t.locked || t.name === "AOM Shop";
     return `<tr data-testid="tech-row">
-      <td><strong class="prof-name">${esc(t.name)}</strong>${locked ? ` <span class="meta">Always on the list</span>` : ""}</td>
+      <td><span class="tech-dot" style="background:${esc(t.color || "#0B1F3A")}"></span> <strong class="prof-name">${esc(t.name)}</strong>${locked ? ` <span class="meta">Always on the list</span>` : ""}</td>
+      <td>${esc(t.role || "—")}</td>
       <td>${t.active !== false ? `<span class="co-badge">Active</span>` : `<span class="co-badge off">Inactive</span>`}</td>
-      <td>${locked ? `<span class="meta">Cannot be turned off</span>` : `<button type="button" class="btn secondary" onclick="toggleCompanyTech('${esc(t.id)}')">${t.active !== false ? "Mark inactive" : "Mark active"}</button>`}</td>
+      <td>
+        <button type="button" class="btn secondary" onclick="show('tech','${esc(t.id)}')">Open</button>
+        ${locked ? `<span class="meta">Cannot be turned off</span>` : `<button type="button" class="btn secondary" onclick="toggleCompanyTech('${esc(t.id)}')">${t.active !== false ? "Mark inactive" : "Mark active"}</button>`}
+      </td>
     </tr>`;
   }).join("");
   return `
   <div data-testid="company-team">
     <section class="section">
       <h2>Team</h2>
-      <p class="muted-copy">These names appear on tech dropdowns. Mark someone inactive to hide them from new assignments — past jobs keep the name. The full Techs page comes later.</p>
+      <p class="muted-copy">This is the same list as the Techs page — there is one roster. Mark someone inactive to hide them from new assignments; past jobs keep the name. Open a person to edit their role, schedule, and notes.</p>
       <div class="work-table-wrap">
         <table class="data-table work-table co-techs">
-          <thead><tr><th>Name</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
@@ -748,6 +795,7 @@ function renderCompanyTeam(c) {
         <input name="reason" placeholder="Reason (optional)">
         <button type="submit" class="btn">Add</button>
       </form>
+      <p class="muted-copy" style="margin-top:0.6rem"><button type="button" class="ghost-btn" onclick="show('tech')">Open the Techs page</button></p>
     </section>
   </div>`;
 }
@@ -944,7 +992,8 @@ function addCompanyTech(ev) {
     return;
   }
   c.techs = c.techs || [];
-  c.techs.push({ id: "t-" + Date.now().toString(36), name, active: true });
+  const rec = ensureTechProfile({ id: "t-" + Date.now().toString(36), name, active: true }, c.techs);
+  c.techs.push(rec);
   saveCompany(c, "Technician added", name, String(fd.get("reason") || "").trim());
   if (typeof toast === "function") toast(name + " added.");
   show("company");
@@ -1012,6 +1061,9 @@ function saveCompanyForm(ev) {
 function shopRates() { return companyRates(); }
 function shopTechs(includeInactive) { return companyTechs(!!includeInactive); }
 function shopTechsForSelect(current) { return companyTechsForSelect(current); }
+function shopTechRecords(includeInactive) { return companyTechRecords(!!includeInactive); }
+function shopTechByIdOrName(idOrName) { return findCompanyTech(idOrName); }
+function shopTechColor(idOrName) { return companyTechColor(idOrName); }
 function shopPayMethods() { return companyPayMethods(); }
 function shopStagePrefix(stage) { return companyStagePrefix(stage); }
 function shopInvoicePrefix() { return companyInvoicePrefix(); }

@@ -29,11 +29,11 @@ id, punchId, jobNumber          // jobNumber is the stable numeric id, e.g. J-10
 stage                           // one of the five stages above
 customerId, customerName, customerNumber
 boat, motor, year, sn, family, received, created, workGroups[], note
-labor[]    { hours, desc, rate, source, billedHours }  // hours = quoted; billedHours set at invoice review; source: desk | timesheet | system
+labor[]    { hours, desc, rate, source, billedHours, tech }  // hours = quoted; billedHours set at invoice review; source: desk | timesheet | system; tech = person for this line (optional; defaults to assignedTo)
 services[] { qty, desc, amount }
 parts[]    { qty, desc, price, sku, catalogId, orderStatus }  // none | needs-ordering | ordered | received  (needsOrder kept only for older records)
 assignedTo                      // technician: "AOM Shop", "Bill", "Dora", "Jeremy", or "Michael"
-schedule   { start, end, note } // date/time; this is what ShopChex will show
+schedule   { start, end, note, window, durationHours, tentative, allDay }  // start/end date-time (what ShopChex will show); window: any (any time that day; start is stored as that date at 12:00 so the calendar day stays stable) or timed (a specific clock time, with optional end or durationHours); tentative is set when a sales order is moved back to a quote
 approvals[] { who, when, how, note }
 payments[]  { id, date, amount, method, note, kind, cardFeeId, cardFeeAmount, parentPaymentId, paid }  // kind: deposit | payment | credit | fee
 depositOverride { reason, who, when, requiredAmount }
@@ -227,15 +227,43 @@ shopSuppliesFee / environmentalFee         { enabled, type: flat|pct, amount, la
 paymentTerms, paymentTermsDays, invoiceTerms, invoiceFooter
 jobPrefix, invoicePrefix, stagePrefixes, nextJobNumber
 paymentMethods[]
-techs[]  { id, name, active, locked }      // locked is used for AOM Shop
+techs[]  { id, name, active, locked, color, role, phone, email, hourlyRate, availability, timeOff, notes }
+                                       // locked is used for AOM Shop; availability is { mon..sun: true|false }; timeOff is dated unavailability (see Technicians); phone, email, hourlyRate, role, and notes stay blank until entered
 files[], folders[], links[], history[]
 ```
 
 Known values today: business name **American Outboard Motors**, city **Cordova**, state **MD**. Street address, ZIP, phone, email, website, tax ID, and shop hours stay blank until they are entered — nothing is invented. A logo can be stored as a data URL. Older records that only had the previous default street line are treated as city and state only.
 
-## Technicians and manuals
+## Technicians, assignment, and timesheets
 
-The roster lives on the Company page in `aom_company.techs`. Seeded names, all active: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**. Inactive names are hidden from new assignment dropdowns but stay on past jobs. AOM Shop cannot be turned off. The Tech page still assigns and schedules sales orders, looks up `timesheets[]`, and keeps an editable list of manuals and parts sites in `aom_tech_links`:
+The roster is one list, stored in `aom_company.techs` and shown on both the **Techs** page and **Company → Team**. Seeded names, all active: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**. Phone and email start blank — nothing is invented. Inactive names are hidden from new assignment dropdowns but stay on past jobs. AOM Shop cannot be turned off; it is the shop / unassigned pool for work that does not yet have a person.
+
+```
+id, name, active, locked, color, role, phone, email, hourlyRate, notes
+availability  { mon, tue, wed, thu, fri, sat, sun }   // typical days available; default Mon–Sat on, Sunday off
+timeOff[]  { id, date, kind, from, to, note }
+  // kind: full | partial. date is YYYY-MM-DD.
+  // full: the whole day is unavailable (from/to left blank).
+  // partial: unavailable from `from` (HH:MM) to `to` (HH:MM). If `to` is blank, they are off after `from` (for example off after 12:00). If `from` is blank and `to` is set, they are off until `to`.
+```
+
+`hourlyRate` is an optional override. When it is blank, labor uses the shop Tech rate from Company settings.
+
+Time off never hard-blocks a booking. The CRM shows an amber warning, and still lets you save, when: the date is a Sunday (or another day the tech does not usually work); they have a full-day time-off entry on that date; or they have a partial-day entry that overlaps the job time — including when the job is set for any time that day. ShopChex and the Calendar page should read `techs[].timeOff` and `techs[].availability` the same way.
+
+AOM Shop is the unassigned pool. Sales orders that are still assigned to AOM Shop stay in the Unassigned / Needs scheduling queue until a real person is picked, even if they already have a date.
+
+### Assignment and schedule on a document
+
+- `assignedTo` is the primary technician (a name from the roster, or blank / AOM Shop when unassigned).
+- `schedule.start` / `schedule.end` are the date and time ShopChex will show. `schedule.window` is `any` (any time that day; `allDay` is true, and `start` is stored as that date at 12:00 so the calendar day is stable) or `timed` (a specific clock time, with an optional `end` or `durationHours`). Older records that used morning / afternoon / all-day blocks are treated as a specific time, except all-day, which is treated as any time that day.
+- `schedule.tentative` is true when a sales order is moved back to a quote; the tech and date are kept until someone saves them again.
+- A labor line may have its own `labor[].tech` when more than one person helps on a job. If that field is blank, the line uses `assignedTo`. Saving the primary tech can also fill blank labor-line techs.
+- Quote → Sales Order still requires a technician and a scheduled start when the record has labor or a service. A date with `window: any` counts as scheduled.
+
+TimeChex will read and write `timesheets[]` on the sales order (`id, date, tech, hours, notes, needParts, extraLabor, jobComplete, source`). Until that app is connected, the Techs page and the sales order can accept a manual entry. Hours logged on the Techs page are this same list.
+
+The Techs page also keeps an editable list of manuals and parts sites in `aom_tech_links`:
 
 ```
 id, category, label, url

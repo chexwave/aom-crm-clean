@@ -1,0 +1,218 @@
+/* ---------- Techs page and assignment bar ---------- */
+#app:has(.tech-page) { max-width: 1180px; }
+
+.tech-page .job-head {
+  background: transparent; border: 0; box-shadow: none; padding: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap;
+}
+.tech-page .job-head h2 { margin: 0.1rem 0 0.15rem; text-shadow: 0 1px 0 rgba(255,255,255,0.7); display: flex; align-items: center; gap: 0.45rem; }
+.tech-page .job-head .meta { font-size: 13px; font-weight: 600; color: var(--muted); max-width: 46rem; }
+
+.tech-dot {
+  display: inline-block;
+  width: 0.7rem; height: 0.7rem;
+  border-radius: 50%;
+  vertical-align: middle;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(11,31,58,0.12);
+  flex: 0 0 auto;
+}
+.tech-dot.lg { width: 1.05rem; height: 1.05rem; }
+.tech-dot.empty { background: #D5DCE6; box-shadow: none; border: 1px dashed #9AA6B8; }
+
+.tech-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+.tech-card {
+  appearance: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: rgba(255,255,255,0.92);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+  border-radius: 12px;
+  padding: 0.55rem 0.7rem 0.45rem;
+  box-shadow: var(--shadow);
+}
+.tech-card:hover { border-color: var(--navy); }
+.tech-card.is-inactive { opacity: 0.72; }
+.tech-card-top { display: flex; align-items: flex-start; gap: 0.55rem; }
+.tech-card-top strong { display: block; font-size: 1.05rem; color: var(--navy); }
+.tech-card-top .co-badge { margin-left: auto; }
+.tech-card-stats, .tech-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0.45rem 0 0.2rem;
+}
+.tech-card-stats div, .tech-detail-stats div {
+  background: #F4F7FB;
+  border-radius: 8px;
+  padding: 0.4rem 0.45rem;
+  text-align: center;
+}
+.tech-card-stats b, .tech-detail-stats b { display: block; font-size: 1.15rem; color: var(--navy); font-variant-numeric: tabular-nums; }
+.tech-card-stats span, .tech-detail-stats span { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); line-height: 1.25; }
+.tech-detail-stats { margin: 0.35rem 0 0.85rem; }
+.tech-card-next { margin: 0.3rem 0 0; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.queue-board h2, .tech-page .section h2 { display: flex; align-items: baseline; gap: 0.5rem; }
+.queue-list { display: flex; flex-direction: column; gap: 0.55rem; }
+.queue-row, .tech-job-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(255,255,255,0.92);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+}
+.queue-main { min-width: 12rem; flex: 1 1 16rem; }
+.queue-main .linkish { font-weight: 800; color: var(--navy); background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.queue-main .linkish:hover { text-decoration: underline; }
+.queue-form, .tech-job-row .queue-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.queue-form select, .queue-form input,
+.tech-job-row .queue-form select, .tech-job-row .queue-form input {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.38rem 0.45rem;
+  background: #fff;
+  color: var(--navy);
+  font-weight: 700;
+}
+.queue-form select[name="assignedTo"] { min-width: 9.5rem; }
+
+/* Assignment bar on a job */
+.asg-bar {
+  border-left: 4px solid var(--navy);
+}
+.asg-bar.needs-action {
+  background: #FFF8F0;
+  border-left-color: var(--red);
+  border-color: #E6C56A;
+}
+.asg-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.asg-head h2 { margin: 0; }
+.asg-prompt {
+  background: #FFF1D6;
+  border: 1px solid #E6C56A;
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  margin: 0.55rem 0 0.7rem;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.asg-prompt.asg-soft { background: #EEF3FA; border-color: #C5D2E6; }
+.asg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+.asg-grid label, .asg-bar label { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 0.2rem; }
+.asg-grid input, .asg-grid select, .asg-grid textarea,
+.tech-page input, .tech-page select, .tech-page textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  background: #fff;
+  box-sizing: border-box;
+}
+.asg-tech-field { display: flex; align-items: center; gap: 0.4rem; }
+.asg-tech-field select { flex: 1; }
+.asg-check { display: flex; align-items: center; gap: 0.4rem; margin: 0.7rem 0 0; font-size: 13.5px; font-weight: 700; color: var(--navy); text-transform: none; letter-spacing: 0; }
+.asg-check input { width: auto; margin: 0; accent-color: var(--navy); }
+.asg-check.tight { margin: 0; }
+.avail-row { display: flex; flex-wrap: wrap; gap: 0.45rem 0.85rem; margin-top: 0.35rem; }
+
+.asg-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 0.18rem 0.55rem;
+  vertical-align: middle;
+}
+.asg-badge.asg-miss { color: #7A4B00; background: #FFF1D6; border: 1px solid #E6C56A; }
+.asg-badge.asg-warn { color: #7A4B00; background: #FFF1D6; border: 1px solid #E6C56A; }
+.asg-badge.asg-set { color: #1D4E89; background: #E7F0FA; border: 1px solid #B9C9E0; }
+.asg-badge.asg-go { color: #0B4F2C; background: #EAF6EF; border: 1px solid #9DCDB1; }
+.asg-badge.asg-ok { color: #5A6A7C; background: #EEF1F5; border: 1px solid #D5DCE6; }
+
+.line.labor-tech { grid-template-columns: 46px 1fr 120px 62px 22px; }
+.line.labor-tech select {
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.28rem 0.2rem;
+  background: #fff;
+  width: 100%;
+}
+
+.co-techs .tech-dot { margin-right: 0.2rem; }
+
+@media (max-width: 800px) {
+  .line.labor-tech { grid-template-columns: 46px 1fr 62px 22px; }
+  .line.labor-tech select { grid-column: 1 / -1; }
+  .tech-card-stats, .tech-detail-stats { grid-template-columns: 1fr 1fr 1fr; }
+  .queue-form { width: 100%; }
+}
+
+.tech-board-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.95fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+.tech-board-split .tech-card-grid { grid-template-columns: 1fr; gap: 0.5rem; }
+.tech-page .queue-form select,
+.tech-page .queue-form input,
+.tech-page .tech-job-row .queue-form select,
+.tech-page .tech-job-row .queue-form input { width: auto; min-width: 0; max-width: 12rem; }
+.tech-page .queue-form { justify-content: flex-end; }
+.tech-card-stats b, .tech-detail-stats b { white-space: nowrap; }
+@media (max-width: 1100px) {
+  .tech-board-split { grid-template-columns: 1fr; }
+  .tech-board-split .tech-card-grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+
+.tech-board-split .section { padding: 0.65rem 0.75rem 0.6rem; }
+.tech-board-split .tech-card-stats { margin-top: 0.35rem; }
+.tech-board-split .tech-card-stats div { padding: 0.28rem 0.3rem; }
+.tech-board-split .tech-card-stats b { font-size: 1.05rem; }
+
+.asg-warn-banner {
+  background: #FFF1D6;
+  border: 1px solid #E6C56A;
+  border-left: 4px solid #C4850A;
+  margin: 0.65rem 0 0.2rem;
+}
+.asg-warn-banner p { margin: 0.2rem 0; font-weight: 700; color: #5C4308; }
+.queue-form .queue-warn { flex: 1 1 100%; width: 100%; }
+.queue-form .queue-warn .asg-prompt { margin: 0.15rem 0 0; }
+.tech-page .field-hint { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; margin-top: 0.2rem; }
+#tech-timeoff .asg-grid, [data-testid=tech-timeoff] .asg-grid { margin-top: 0.35rem; }

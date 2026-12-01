@@ -521,7 +521,7 @@ function renderJob(id) {
         <button type="button" class="back-link" onclick="show('board')">Back to Work list</button>
         <p class="crumb"><a href="#" onclick="show('home');return false">Shop Hub</a> / <a href="#" onclick="show('board');return false">Work</a> / ${esc(jobLabel(j))}</p>
         <h2>${esc(j.customerName || "No customer yet")}${j.boat || j.motor ? " — " + esc(j.boat || j.motor) : ""} <span class="id-badge">${esc(jobLabel(j))}</span></h2>
-        <div class="meta">${stageBadge(j)} · ${moneyLine}</div>
+        <div class="meta">${stageBadge(j)} · ${moneyLine}${typeof assignmentStatus === "function" ? " · " + `<span class="asg-badge ${assignmentBadgeClass(assignmentStatus(j))}">${esc(assignmentStatus(j))}</span>` : ""}</div>
         ${toolBtns.length ? `<div class="record-tools">${toolBtns.join("")}</div>` : ""}
       </div>
     </div>
@@ -529,16 +529,14 @@ function renderJob(id) {
     ${flashBox}
     ${partsFlagBanner}
     ${renderNextPanel(j)}
-    <div class="work-two">
-      ${summaryCard}
-      ${schedBlock || ""}
-    </div>
+    ${typeof renderAssignmentBar === "function" ? renderAssignmentBar(j) : (schedBlock || "")}
+    ${summaryCard}
     <div class="section" id="lines-section">
       <h2>Parts, labor, and services</h2>
       <div class="sections-grid">
         <div>
           <h3 class="hub-subhead">Labor</h3>
-          <div class="line line-head"><span>Hrs</span><span>Description</span><span>Amount</span><span></span></div>
+          <div class="line line-head labor-tech"><span>Hrs</span><span>Description</span><span>Tech</span><span>Amount</span><span></span></div>
           <div id="labor-lines">${(j.labor || []).map((l, i) => lineLabor(j.id, i, l)).join("") || "<p class='muted-copy'>No labor yet.</p>"}</div>
           ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','labor')">+ Labor</button>`}
           <div class="total">${money(laborTotalOf(j))}</div>

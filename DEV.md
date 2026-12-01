@@ -59,3 +59,10 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - Pricing defaults (25% parts markup, labor rates $125 / $100 / $150, deposit rule, **6% sales tax on parts only**, **3% card payment fee**, shop-supplies/environmental fees off), invoice terms, numbering prefixes (**EST / QTE / SO / INV / ARC**, job `J`, invoice `INV`), payment methods, and the tech roster all live here. Vendor and category markup overrides stay on the Parts page. Older long document names are kept as search aliases.
 - Round 2: tax is on by default and applies to parts only; card fee is 3% of each card payment chunk (not cash or check) and is disclosed on the invoice; document numbers are abbreviated.
 - Test script: `/workspace/aom/tools/crm_company.py` (`--shots` writes `/workspace/aom/screens/crm-company-*.png` and `/workspace/aom/screens/crm-company2-*.png`). Sample contact info used on an invoice screenshot is temporary test data only and is not saved as a default.
+
+## Techs and scheduling
+- `techs.js` + `techs.css` (loaded last in `index.html`). This is the Techs dispatch board, tech detail, and the Assignment & Schedule bar on a job. Older Techs UI in `hub.js` is overridden. The roster itself still lives in `aom_company.techs` (same records as Company → Team).
+- Default colors and roles are filled in on first load. Phone, email, and personal rates stay blank until entered.
+- Round 2: scheduling is **any time that day** (default) or a **specific clock time** (optional end time or estimated hours). Morning / afternoon / all-day blocks were removed. Each tech has a Time off / Unavailable list (`techs[].timeOff`). Booking on a usual day off or over time off shows an amber warning but is still allowed. Sample time off is seeded on Bill (full day Dec 4, 2026; off after 12:00 PM on Dec 2, 2026) for a first look; seed flag `aom_timeoff_v` = 1.
+- Script version tag: `tech2`.
+- Test script: `/workspace/aom/tools/crm_techs.py` (`--shots` writes `/workspace/aom/screens/crm-techs-*.png` and `/workspace/aom/screens/crm-techs2-*.png`).
