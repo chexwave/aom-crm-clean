@@ -26,10 +26,96 @@ function isPoolTech(name) {
   return !name || String(name).trim() === "AOM Shop";
 }
 
+function techIdOf(idOrName) {
+  const t = techBy(idOrName);
+  return (t && t.id) || "";
+}
+function techNameOf(idOrName) {
+  const t = techBy(idOrName);
+  if (t && t.name) return t.name;
+  return idOrName ? String(idOrName).trim() : "";
+}
+function addJobTechRecord(list, v) {
+  if (!v) return;
+  const t = techBy(v);
+  const name = (t && t.name) || String(v).trim();
+  if (!name || isPoolTech(name)) return;
+  if (list.some(x => x.name === name || (t && x.id === t.id))) return;
+  list.push(t || { id: name, name, color: "#0B1F3A" });
+}
+function jobTechRecords(j) {
+  const out = [];
+  if (!j) return out;
+  (j.assignedTechIds || []).forEach(v => addJobTechRecord(out, v));
+  if (j.assignedTechId) addJobTechRecord(out, j.assignedTechId);
+  if (j.assignedTo) addJobTechRecord(out, j.assignedTo);
+  (j.labor || []).forEach(l => { if (l && l.tech) addJobTechRecord(out, l.tech); });
+  return out;
+}
+function jobTechNames(j) {
+  return jobTechRecords(j).map(t => t.name);
+}
+function jobHasRealTech(j) {
+  return jobTechNames(j).length > 0;
+}
+function isPoolAssignment(j) {
+  return !jobHasRealTech(j);
+}
+function formatJobTechs(j) {
+  const names = jobTechNames(j);
+  if (names.length) return names.join(", ");
+  if (j && j.assignedTo) return j.assignedTo;
+  return "—";
+}
+function jobWithLabel(j, name) {
+  const others = jobTechNames(j).filter(n => n !== name);
+  if (!others.length) return "";
+  if (others.length === 1) return "with " + others[0];
+  return "with " + others.slice(0, -1).join(", ") + " and " + others[others.length - 1];
+}
+function normalizeTechList(tech) {
+  if (Array.isArray(tech)) return tech.map(techNameOf).filter(n => n && !isPoolTech(n));
+  if (tech && typeof tech === "object" && (tech.name || tech.id)) {
+    const n = techNameOf(tech.id || tech.name);
+    return n && !isPoolTech(n) ? [n] : [];
+  }
+  return String(tech || "").split(/[,;]/).map(s => techNameOf(s.trim())).filter(n => n && !isPoolTech(n));
+}
+function ensureJobAssignment(j) {
+  if (!j) return j;
+  const collected = [];
+  const hasIds = Array.isArray(j.assignedTechIds);
+  if (hasIds) j.assignedTechIds.forEach(v => addJobTechRecord(collected, v));
+  else {
+    if (j.assignedTechId) addJobTechRecord(collected, j.assignedTechId);
+    if (j.assignedTo) addJobTechRecord(collected, j.assignedTo);
+    (j.labor || []).forEach(l => { if (l && l.tech) addJobTechRecord(collected, l.tech); });
+  }
+  if (collected.length) {
+    const primary = collected.find(t => t.name === j.assignedTo) || collected[0];
+    j.assignedTo = primary.name;
+    j.assignedTechId = primary.id || techIdOf(primary.name);
+    j.assignedTechIds = collected.map(t => t.id || techIdOf(t.name)).filter(Boolean);
+  } else if (j.assignedTo === "AOM Shop") {
+    const shop = techBy("AOM Shop") || { id: "t-shop", name: "AOM Shop" };
+    j.assignedTo = "AOM Shop";
+    j.assignedTechId = shop.id || "t-shop";
+    j.assignedTechIds = [j.assignedTechId];
+  } else {
+    j.assignedTo = j.assignedTo || "";
+    j.assignedTechId = j.assignedTechId || "";
+    j.assignedTechIds = Array.isArray(j.assignedTechIds) ? j.assignedTechIds : [];
+  }
+  return j;
+}
+
 function jobHasTech(j, name) {
   if (!j || !name) return false;
-  if (j.assignedTo === name) return true;
-  return (j.labor || []).some(l => l && l.tech === name);
+  const want = techNameOf(name) || name;
+  if (jobTechNames(j).includes(want)) return true;
+  if (j.assignedTo === want || j.assignedTo === name) return true;
+  if (j.assignedTechId && (j.assignedTechId === name || techNameOf(j.assignedTechId) === want)) return true;
+  return (j.labor || []).some(l => l && (l.tech === want || l.tech === name));
 }
 
 function openJobsForTech(name) {
@@ -114,7 +200,7 @@ function assignmentStatus(j) {
   const stage = docStage(j);
   if (j.jobComplete || (j.timesheets || []).some(t => t.jobComplete) || stage === "Invoice" || stage === "Archive") return "Complete";
   if (j.schedule && j.schedule.tentative) return "Tentative";
-  if (j.assignedTo && j.schedule && j.schedule.start) {
+  if (jobHasRealTech(j) && j.schedule && j.schedule.start) {
     const day = isoDateOnly(j.schedule.start);
     const today = isoDateOnly(new Date());
     if (day > today) return "Scheduled";
@@ -207,6 +293,9 @@ function buildScheduleFromForm(f) {
   }
   const startT = time || "09:00";
   let endT = endTime;
+  if (endT && timeToMin(endT) != null && timeToMin(startT) != null && timeToMin(endT) <= timeToMin(startT)) {
+    endT = "";
+  }
   if (!endT && hours !== "" && !isNaN(hours) && hours > 0) {
     endT = minToTime(timeToMin(startT) + Math.round(hours * 60));
   }
@@ -267,8 +356,10 @@ function scheduleConflicts(techName, date, sch) {
   let jobEnd = null;
   if (jobStart != null) {
     if (det.endTime) jobEnd = timeToMin(det.endTime);
-    else if (det.hours) jobEnd = jobStart + Math.round((parseFloat(det.hours) || 0) * 60);
-    else jobEnd = jobStart;
+    if (jobEnd == null || jobEnd <= jobStart) {
+      if (det.hours) jobEnd = jobStart + Math.round((parseFloat(det.hours) || 0) * 60);
+      else jobEnd = jobStart;
+    }
   }
   const nice = fmtNiceDate(date);
   techTimeOffOn(t, date).forEach(e => {
@@ -289,20 +380,68 @@ function scheduleConflicts(techName, date, sch) {
   });
   return warnings;
 }
+function scheduleConflictsAll(techs, date, sch) {
+  const msgs = [];
+  const seen = {};
+  normalizeTechList(techs).forEach(name => {
+    scheduleConflicts(name, date, sch).forEach(m => {
+      if (!seen[m]) { seen[m] = true; msgs.push(m); }
+    });
+  });
+  return msgs;
+}
 function scheduleWarningHtml(tech, date, sch, testid) {
-  const msgs = scheduleConflicts(tech, date, sch);
+  const msgs = scheduleConflictsAll(tech, date, sch);
   if (!msgs.length) return "";
   return `<div class="asg-prompt asg-warn-banner" data-testid="${esc(testid || "assign-warning")}">${msgs.map(m => `<p>${esc(m)}</p>`).join("")}</div>`;
 }
+function readAssignedTechsFromForm(form) {
+  if (!form) return [];
+  const boxes = form.querySelectorAll('input[name="assignedTechIds"]:checked');
+  if (boxes.length) return Array.from(boxes).map(b => techNameOf(b.value)).filter(n => n && !isPoolTech(n));
+  const single = form.querySelector("[name=assignedTo]");
+  const v = single ? String(single.value || "").trim() : "";
+  return v && !isPoolTech(v) ? [techNameOf(v)] : [];
+}
 function refreshScheduleWarning(form) {
   if (!form) return;
+  const startEl = form.querySelector("[name=startTime]");
+  const endEl = form.querySelector("[name=endTime]");
+  if (startEl && endEl && startEl.value && endEl.value && timeToMin(endEl.value) != null && timeToMin(startEl.value) != null && timeToMin(endEl.value) <= timeToMin(startEl.value)) {
+    endEl.value = "";
+  }
   const slot = form.querySelector("[data-warn-slot]");
   if (!slot) return;
-  const tech = form.querySelector("[name=assignedTo]") ? form.querySelector("[name=assignedTo]").value : "";
+  const techs = readAssignedTechsFromForm(form);
   const date = form.querySelector("[name=date]") ? form.querySelector("[name=date]").value : "";
   const sch = buildScheduleFromForm(new FormData(form));
   const id = slot.getAttribute("data-warn-id") || "assign-warning";
-  slot.innerHTML = scheduleWarningHtml(tech, date, sch, id);
+  slot.innerHTML = scheduleWarningHtml(techs, date, sch, id);
+}
+function renderTechChips(selected, testid) {
+  const want = normalizeTechList(selected);
+  const list = (techRecords(false) || []).filter(t => t && t.name && !isPoolTech(t.name));
+  want.forEach(n => {
+    if (!list.some(t => t.name === n || t.id === n)) {
+      const extra = techBy(n);
+      list.push(extra || { id: n, name: n, color: "#5A6A7C" });
+    }
+  });
+  const chips = list.map(t => {
+    const on = want.includes(t.name);
+    return `<label class="tech-chip ${on ? "on" : ""}" data-testid="tech-chip" data-tech="${esc(t.name)}">
+      <input type="checkbox" name="assignedTechIds" value="${esc(t.id)}" ${on ? "checked" : ""} onchange="onTechChipChange(this)">
+      ${techDot(t.name)} <span>${esc(t.name)}</span>
+    </label>`;
+  }).join("");
+  return `<div class="tech-chip-row" data-testid="${esc(testid || "assign-techs")}">${chips}</div>
+  <p class="field-hint">Pick one or more techs. If none are picked, this job stays with AOM Shop until someone is assigned.</p>`;
+}
+function onTechChipChange(el) {
+  const label = el && el.closest && el.closest(".tech-chip");
+  if (label) label.classList.toggle("on", !!el.checked);
+  const form = el && (el.form || el.closest("form"));
+  refreshScheduleWarning(form);
 }
 function toggleAssignTime(sel) {
   const form = sel && sel.form;
@@ -329,18 +468,31 @@ function applyLaborTechFill(j, tech, fill) {
 function applyJobAssignment(id, opts) {
   const j = jobs.find(x => x.id === id);
   if (!j) return false;
-  const tech = String((opts && opts.tech) || "").trim();
-  const prev = j.assignedTo || "";
-  j.assignedTo = tech;
+  const raw = (opts && opts.techs && opts.techs.length) ? opts.techs : ((opts && opts.tech) ? [opts.tech] : []);
+  const real = [];
+  raw.forEach(v => addJobTechRecord(real, v));
+  if (real.length) {
+    const preferred = (opts && opts.tech) ? techNameOf(opts.tech) : "";
+    const primary = real.find(t => t.name === preferred) || real.find(t => t.name === j.assignedTo) || real[0];
+    j.assignedTo = primary.name;
+    j.assignedTechId = primary.id || techIdOf(primary.name);
+    j.assignedTechIds = real.map(t => t.id || techIdOf(t.name)).filter(Boolean);
+  } else {
+    const shop = techBy("AOM Shop") || { id: "t-shop", name: "AOM Shop" };
+    j.assignedTo = "AOM Shop";
+    j.assignedTechId = shop.id || "t-shop";
+    j.assignedTechIds = [j.assignedTechId];
+  }
   if (opts && opts.schedule) {
     j.schedule = Object.assign({}, j.schedule || {}, opts.schedule);
     j.schedule.tentative = false;
   }
-  const filled = applyLaborTechFill(j, tech, opts && opts.fillLabor);
+  const filled = applyLaborTechFill(j, j.assignedTo, opts && opts.fillLabor);
   const when = j.schedule && j.schedule.start ? (typeof fmtWhen === "function" ? fmtWhen(j.schedule.start) : j.schedule.start) : "";
-  let detail = (tech || "Unassigned") + (when ? ", " + when : "");
+  const who = formatJobTechs(j);
+  let detail = (who && who !== "—" ? who : "Unassigned") + (when ? ", " + when : "");
   if (j.schedule && j.schedule.note) detail += ". " + j.schedule.note;
-  if (filled) detail += ". Filled " + filled + " labor line" + (filled === 1 ? "" : "s") + " with " + tech + ".";
+  if (filled) detail += ". Filled " + filled + " labor line" + (filled === 1 ? "" : "s") + " with " + j.assignedTo + ".";
   if (typeof addHistory === "function") addHistory(j, "Schedule updated", detail);
   if (typeof save === "function") save();
   return true;
@@ -375,7 +527,7 @@ function jobsNeedingAssignOrSchedule() {
     const hasLabor = typeof hasLaborOrService === "function" ? hasLaborOrService(j) : ((j.labor || []).length + (j.services || []).length) > 0;
     if (stage === "Quote" && !hasLabor) return false;
     if (stage !== "Sales Order" && stage !== "Quote") return false;
-    const noPerson = isPoolTech(j.assignedTo);
+    const noPerson = isPoolAssignment(j);
     const noSched = !(j.schedule && j.schedule.start);
     return noPerson || noSched;
   }).sort((a, b) => {
@@ -388,7 +540,7 @@ function jobsNeedingAssignOrSchedule() {
 
 function queueReason(j) {
   const bits = [];
-  if (isPoolTech(j.assignedTo)) bits.push(j.assignedTo === "AOM Shop" ? "Sitting with AOM Shop" : "No tech assigned");
+  if (isPoolAssignment(j)) bits.push((j.assignedTo === "AOM Shop") ? "Sitting with AOM Shop" : "No tech assigned");
   if (!(j.schedule && j.schedule.start)) bits.push("Not scheduled");
   return bits.join(" · ");
 }
@@ -399,31 +551,33 @@ function renderAssignmentBar(j) {
   const stage = docStage(j);
   const status = assignmentStatus(j);
   const need = (typeof hasLaborOrService === "function" ? hasLaborOrService(j) : false) && (stage === "Quote" || stage === "Sales Order");
-  const ready = typeof scheduleReady === "function" ? scheduleReady(j) && !isPoolTech(j.assignedTo) : !!(j.assignedTo && j.schedule && j.schedule.start);
+  const ready = typeof scheduleReady === "function" ? scheduleReady(j) && jobHasRealTech(j) : !!(jobHasRealTech(j) && j.schedule && j.schedule.start);
   const editable = stage === "Quote" || stage === "Sales Order";
   const det = detectScheduleWindow(j.schedule);
   const badge = `<span class="asg-badge ${assignmentBadgeClass(status)}" data-testid="assign-status">${esc(status)}</span>`;
 
   if (!editable) {
-    if (!(j.assignedTo || (j.schedule && j.schedule.start))) return "";
-    const warn = (j.assignedTo && j.schedule && j.schedule.start) ? scheduleWarningHtml(j.assignedTo, isoDateOnly(j.schedule.start), j.schedule, "assign-warning") : "";
+    if (!(jobHasRealTech(j) || (j.schedule && j.schedule.start))) return "";
+    const warn = (jobHasRealTech(j) && j.schedule && j.schedule.start) ? scheduleWarningHtml(jobTechNames(j), isoDateOnly(j.schedule.start), j.schedule, "assign-warning") : "";
+    const names = jobTechRecords(j);
+    const who = names.length ? names.map(rec => techDot(rec.name) + " " + esc(rec.name)).join(", ") : (j.assignedTo ? techDot(j.assignedTo) + " " + esc(j.assignedTo) : "No tech");
     return `<div class="section asg-bar asg-readonly" id="schedule-section" data-testid="assignment-bar">
       <div class="asg-head"><h2>Assignment &amp; Schedule</h2>${badge}</div>
-      <p>${j.assignedTo ? techDot(j.assignedTo) + " " + esc(j.assignedTo) : "No tech"} · ${j.schedule && j.schedule.start ? esc(fmtSchedule(j.schedule)) : "Not scheduled"}${j.schedule && j.schedule.tentative ? " · Tentative" : ""}</p>
+      <p>${who} · ${j.schedule && j.schedule.start ? esc(fmtSchedule(j.schedule)) : "Not scheduled"}${j.schedule && j.schedule.tentative ? " · Tentative" : ""}</p>
       ${warn}
     </div>`;
   }
 
-  const prompt = need && (!j.assignedTo || !(j.schedule && j.schedule.start))
+  const prompt = need && (!jobHasRealTech(j) || !(j.schedule && j.schedule.start))
     ? `<div class="asg-prompt" data-testid="assign-prompt">This job has labor, so it needs a technician and a date before work can be planned.${stage === "Quote" ? " Both are required before this quote can become a sales order." : ""} Fill them in here and save.</div>`
-    : (need && isPoolTech(j.assignedTo)
+    : (need && isPoolAssignment(j)
       ? `<div class="asg-prompt asg-soft" data-testid="assign-prompt">This job is sitting with AOM Shop. Assign a person when you know who will do the work.</div>`
       : (j.schedule && j.schedule.tentative
         ? `<div class="asg-prompt asg-soft">This schedule is tentative from when the record was moved back to a quote. Save it again to confirm.</div>`
         : ""));
 
   const timed = det.window === "timed";
-  const warn = scheduleWarningHtml(j.assignedTo || "", det.date, j.schedule, "assign-warning");
+  const warn = scheduleWarningHtml(jobTechNames(j), det.date, j.schedule, "assign-warning");
   return `
   <div class="section asg-bar ${(!ready && need) ? "needs-action" : ""}" id="schedule-section" data-testid="assignment-bar">
     <div class="asg-head">
@@ -431,15 +585,12 @@ function renderAssignmentBar(j) {
       ${badge}
     </div>
     ${prompt}
-    <p class="muted-copy">The primary tech and date are what ShopChex will show on the calendar. Pick any time that day, or set a specific clock time. If more than one person helps, you can still set a tech on each labor line below.</p>
+    <p class="muted-copy">Pick one or more techs and a date. ShopChex will show everyone assigned. You can still set a tech on a single labor line below if needed.</p>
     <form onsubmit="submitSchedule(event,'${j.id}')" data-testid="assign-form" oninput="refreshScheduleWarning(this)">
       <div class="asg-grid">
-        <div>
-          <label>Primary tech</label>
-          <div class="asg-tech-field">
-            ${j.assignedTo ? techDot(j.assignedTo) : `<span class="tech-dot empty"></span>`}
-            <select name="assignedTo" data-testid="assign-tech" onchange="refreshScheduleWarning(this.form)">${techSelectOptions(j.assignedTo || "", "none")}</select>
-          </div>
+        <div class="asg-techs-span">
+          <label>Assigned techs</label>
+          ${renderTechChips(jobTechNames(j), "assign-techs")}
         </div>
         <div>
           <label>Scheduled date</label>
@@ -470,7 +621,7 @@ function renderAssignmentBar(j) {
         </div>
       </div>
       <div data-warn-slot data-warn-id="assign-warning">${warn}</div>
-      <label class="asg-check"><input type="checkbox" name="fillLabor" value="1" checked> Also put this tech on labor lines that do not already have someone</label>
+      <label class="asg-check"><input type="checkbox" name="fillLabor" value="1" checked> Also put the main tech on labor lines that do not already have someone</label>
       <button class="btn ${(need && !ready) ? "" : "secondary"}" type="submit" style="margin-top:0.65rem" data-testid="assign-save">Save assignment and schedule</button>
     </form>
   </div>`;
@@ -482,17 +633,17 @@ submitSchedule = function(e, id) {
   const j = jobs.find(x => x.id === id);
   if (!j) return;
   const f = new FormData(e.target);
-  const tech = String(f.get("assignedTo") || "").trim();
+  const techs = readAssignedTechsFromForm(e.target);
   const schedule = buildScheduleFromForm(f);
-  applyJobAssignment(id, { tech, schedule, fillLabor: !!f.get("fillLabor") });
+  applyJobAssignment(id, { techs, tech: techs[0] || "", schedule, fillLabor: !!f.get("fillLabor") });
   if (typeof show === "function") show("job", id);
 };
 
 function submitQueueAssign(e, id) {
   e.preventDefault();
   const f = new FormData(e.target);
-  const tech = String(f.get("assignedTo") || "").trim();
-  if (!tech) {
+  const techs = readAssignedTechsFromForm(e.target);
+  if (!techs.length) {
     if (typeof toast === "function") toast("Pick a technician.");
     else if (typeof flash === "function") flash("Pick a technician.", "warn");
     return;
@@ -503,19 +654,19 @@ function submitQueueAssign(e, id) {
     else if (typeof flash === "function") flash("Pick a date.", "warn");
     return;
   }
-  applyJobAssignment(id, { tech, schedule, fillLabor: true });
-  if (typeof toast === "function") toast("Assigned to " + tech + ".");
+  applyJobAssignment(id, { techs, tech: techs[0], schedule, fillLabor: true });
+  if (typeof toast === "function") toast("Assigned to " + techs.join(" and ") + ".");
   show("tech");
 }
 
 function submitTechJobAssign(e, jobId, techId) {
   e.preventDefault();
   const f = new FormData(e.target);
-  const tech = String(f.get("assignedTo") || "").trim();
+  const techs = readAssignedTechsFromForm(e.target);
   const schedule = buildScheduleFromForm(f);
-  applyJobAssignment(jobId, { tech, schedule, fillLabor: !!f.get("fillLabor") });
+  applyJobAssignment(jobId, { techs, tech: techs[0] || "", schedule, fillLabor: !!f.get("fillLabor") });
   if (typeof toast === "function") toast("Schedule saved.");
-  show("tech", techId || tech);
+  show("tech", techId || (techs[0] || ""));
 }
 
 /* ---------- Labor line tech ---------- */
@@ -612,7 +763,7 @@ function renderTechBoard() {
         <div class="meta">${esc(j.customerName || "No customer")} · ${esc(j.boat || j.motor || "No boat")} · ${esc(docStage(j))} · ${esc(reason)}</div>
       </div>
       <form class="queue-form" onsubmit="submitQueueAssign(event,'${j.id}')" data-testid="queue-assign" oninput="refreshScheduleWarning(this)">
-        <select name="assignedTo" required aria-label="Technician" onchange="refreshScheduleWarning(this.form)">${techSelectOptions("", "none", true, true)}</select>
+        ${renderTechChips([], "queue-techs")}
         <input name="date" type="date" required value="${today}" aria-label="Date" onchange="refreshScheduleWarning(this.form)">
         <select name="window" aria-label="Time" onchange="toggleAssignTime(this)" data-testid="queue-window">
           <option value="any" selected>Any time that day</option>
@@ -777,17 +928,17 @@ function renderTechJobs(t) {
 
   const today = (typeof todayISO === "function") ? todayISO() : isoDateOnly(new Date());
   function row(j) {
-    const helping = j.assignedTo !== t.name;
+    const withLabel = jobWithLabel(j, t.name);
     const det = detectScheduleWindow(j.schedule);
     const status = assignmentStatus(j);
     return `<div class="tech-job-row" data-testid="tech-job">
       <div class="queue-main">
         <button type="button" class="linkish" onclick="show('job','${j.id}')">${esc(typeof jobLabel === "function" ? jobLabel(j) : j.jobNumber)}</button>
-        <div class="meta">${esc(j.customerName || "—")} · ${esc(j.boat || j.motor || "—")} · ${esc(docStage(j))} · <span class="asg-badge ${assignmentBadgeClass(status)}">${esc(status)}</span>${helping ? " · Helping on this job" : ""}</div>
+        <div class="meta">${esc(j.customerName || "—")} · ${esc(j.boat || j.motor || "—")} · ${esc(docStage(j))} · <span class="asg-badge ${assignmentBadgeClass(status)}">${esc(status)}</span>${withLabel ? " · " + esc(withLabel) : ""}</div>
         <div class="meta">${j.schedule && j.schedule.start ? esc(fmtSchedule(j.schedule)) : "Not scheduled"}</div>
       </div>
       ${docStage(j) === "Quote" || docStage(j) === "Sales Order" ? `<form class="queue-form" onsubmit="submitTechJobAssign(event,'${j.id}','${esc(t.id)}')" oninput="refreshScheduleWarning(this)">
-        <select name="assignedTo" aria-label="Technician" onchange="refreshScheduleWarning(this.form)">${techSelectOptions(j.assignedTo || t.name, false, true, true)}</select>
+        ${renderTechChips(jobTechNames(j).length ? jobTechNames(j) : [t.name], "job-techs")}
         <input name="date" type="date" value="${esc(det.date || today)}" aria-label="Date" onchange="refreshScheduleWarning(this.form)">
         <select name="window" aria-label="Time" onchange="toggleAssignTime(this)">
           <option value="any" ${det.window !== "timed" ? "selected" : ""}>Any time that day</option>
@@ -1150,11 +1301,42 @@ show = function(view, id) {
   return _showTechs(view, id);
 };
 
+function seedSampleMultiTech(force) {
+  const j = (typeof jobs !== "undefined") && jobs.find(x => x.id === "j-mixed");
+  if (!j) return;
+  let flagged = false;
+  try { flagged = localStorage.getItem("aom_multitech_v") === "1"; } catch (e) {}
+  const bill = techBy("Bill");
+  const jeremy = techBy("Jeremy");
+  if (bill && jeremy && (force || !flagged)) {
+    j.assignedTo = "Jeremy";
+    j.assignedTechId = jeremy.id;
+    j.assignedTechIds = [jeremy.id, bill.id];
+    if (j.schedule && j.schedule.start) {
+      j.schedule.window = j.schedule.window || (String(j.schedule.start).indexOf("T") > 0 ? "timed" : "any");
+    }
+    if (typeof save === "function") save();
+  }
+  if (j) ensureJobAssignment(j);
+  try { localStorage.setItem("aom_multitech_v", "1"); } catch (e) {}
+}
+
+const _ensureDocShapeAssign = typeof ensureDocShape === "function" ? ensureDocShape : null;
+ensureDocShape = function(j) {
+  const r = _ensureDocShapeAssign ? _ensureDocShapeAssign(j) : j;
+  try { ensureJobAssignment(r || j); } catch (e) { /* ignore */ }
+  return r || j;
+};
+if (typeof jobs !== "undefined" && Array.isArray(jobs)) jobs.forEach(j => { try { ensureJobAssignment(j); } catch (e) {} });
+
 const _resetSeedTech2 = typeof resetSeed === "function" ? resetSeed : null;
 resetSeed = function(force) {
   try { localStorage.removeItem("aom_timeoff_v"); } catch (e) {}
+  try { localStorage.removeItem("aom_multitech_v"); } catch (e) {}
   const r = _resetSeedTech2 ? _resetSeedTech2(force) : undefined;
   try { seedSampleTimeOff(true); } catch (e) { /* ignore */ }
+  try { seedSampleMultiTech(true); } catch (e) { /* ignore */ }
   return r;
 };
 try { seedSampleTimeOff(false); } catch (e) { /* ignore */ }
+try { seedSampleMultiTech(false); } catch (e) { /* ignore */ }

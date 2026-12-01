@@ -1193,7 +1193,9 @@ function seedMixedPartsJob(force) {
       { qty: 1, desc: "Yamaha water pump repair kit", price: kitPrice, cost: kitCost, sku: "6G5-W0078-02", catalogId: "p21", source: "new", vendorId: "v-mesco", priceSuggested: true, orderStatus: "needs-ordering" }
     ],
     assignedTo: "Jeremy",
-    schedule: { start: "2026-12-02T09:00", end: "2026-12-02T12:00", note: "Salvage plus a new kit from Mesco" },
+    assignedTechId: "t-jeremy",
+    assignedTechIds: ["t-jeremy", "t-bill"],
+    schedule: { start: "2026-12-02T09:00", end: "2026-12-02T12:00", window: "timed", allDay: false, note: "Salvage plus a new kit from Mesco", tentative: false },
     approvals: [{ who: cust.name, when: "2026-11-28T15:00:00Z", how: "Phone", note: "Approved the salvage cable, NOS impeller, and a new pump kit." }],
     payments: [{ id: "pay-mixed-dep", date: "2026-11-28", amount: 52.50, method: "Card", note: "Deposit toward the new pump kit.", kind: "deposit" }],
     timesheets: [], mergedFrom: [], jobComplete: false, created: "2026-11-28T14:00:00Z",
@@ -1202,7 +1204,7 @@ function seedMixedPartsJob(force) {
       { at: "2026-11-28T14:30:00Z", event: "Promoted to Quote", detail: "", by: "Shop" },
       { at: "2026-11-28T15:00:00Z", event: "Customer approval", detail: cust.name + ", by phone.", by: "Shop" },
       { at: "2026-11-28T15:10:00Z", event: "Deposit collected", detail: "$52.50 card.", by: "Shop" },
-      { at: "2026-11-28T15:15:00Z", event: "Promoted to Sales Order", detail: "Assigned to Jeremy. The new kit from Mesco still needs to be ordered.", by: "Shop" }
+      { at: "2026-11-28T15:15:00Z", event: "Promoted to Sales Order", detail: "Assigned to Jeremy and Bill. The new kit from Mesco still needs to be ordered.", by: "Shop" }
     ]
   };
   if (typeof ensureDocShape === "function") ensureDocShape(j);

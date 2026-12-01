@@ -122,7 +122,7 @@ function renderBoard() {
       <td>${esc(j.customerName || "No customer yet")}</td>
       <td>${j.boat || j.motor ? `${esc(j.boat || "Motor only")}<div class="meta">${esc(j.motor || "No motor")}</div>` : `<span class="meta">No boat or motor</span>`}</td>
       <td><span class="sub-badge">${esc(sub)}</span></td>
-      <td>${esc(j.assignedTo || "—")}</td>
+      <td>${esc(typeof formatJobTechs === "function" ? formatJobTechs(j) : (j.assignedTo || "—"))}</td>
       <td>${esc(sched)}</td>
       <td class="work-flags">${flag ? `<span class="sub-badge flag">Parts need ordering</span>` : "—"}</td>
       <td class="work-amt">${esc(dueOrTotal)}</td>

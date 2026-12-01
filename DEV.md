@@ -64,5 +64,18 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - `techs.js` + `techs.css` (loaded last in `index.html`). This is the Techs dispatch board, tech detail, and the Assignment & Schedule bar on a job. Older Techs UI in `hub.js` is overridden. The roster itself still lives in `aom_company.techs` (same records as Company → Team).
 - Default colors and roles are filled in on first load. Phone, email, and personal rates stay blank until entered.
 - Round 2: scheduling is **any time that day** (default) or a **specific clock time** (optional end time or estimated hours). Morning / afternoon / all-day blocks were removed. Each tech has a Time off / Unavailable list (`techs[].timeOff`). Booking on a usual day off or over time off shows an amber warning but is still allowed. Sample time off is seeded on Bill (full day Dec 4, 2026; off after 12:00 PM on Dec 2, 2026) for a first look; seed flag `aom_timeoff_v` = 1.
-- Script version tag: `tech2`.
+- Script version tag: `cal2` (was `cal1`).
 - Test script: `/workspace/aom/tools/crm_techs.py` (`--shots` writes `/workspace/aom/screens/crm-techs-*.png` and `/workspace/aom/screens/crm-techs2-*.png`).
+
+## Calendar
+- `calendar.js` + `calendar.css` (loaded last in `index.html`). This is the Calendar page; the older month/week renderer in `hub.js` is overridden. It reads jobs, `aom_company.techs` (including `timeOff` and `availability`), and shop hours — it does not keep a second copy of the schedule.
+- Views: Week (default, Monday–Sunday), Month, and Day by Tech. An unscheduled queue uses the same `jobsNeedingAssignOrSchedule()` rule as the Techs page. Reschedule / time-off warnings reuse `scheduleConflicts`.
+- Script version tag: `cal2`.
+- Test script: `/workspace/aom/tools/crm_calendar.py` (`--shots` writes `/workspace/aom/screens/crm-cal-*.png`).
+
+## Calendar round 2 (multiple techs)
+- A job can be assigned to more than one person: `assignedTo` / `assignedTechId` stay as the primary tech, and `assignedTechIds` holds everyone. The Work assignment bar, Calendar drawer, and Techs unassigned queue use clickable tech chips. Removing every real tech (or leaving only AOM Shop) keeps the job in the needs-a-tech queue.
+- Day by Tech shows the job in each assigned tech's column with a "with …" badge. Week and month pills show every assigned color dot. Time-off and Sunday warnings check all assigned techs.
+- Sample sales order `j-mixed` (Taylor Brooks) is assigned to Jeremy and Bill on Dec 2, 2026 at 9:00 AM.
+- Script version tag: `cal2`.
+- Test scripts: `/workspace/aom/tools/crm_calendar.py` and `/workspace/aom/tools/crm_techs.py` (`--shots` also writes `/workspace/aom/screens/crm-cal2-*.png`).

@@ -216,3 +216,31 @@
 .queue-form .queue-warn .asg-prompt { margin: 0.15rem 0 0; }
 .tech-page .field-hint { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; margin-top: 0.2rem; }
 #tech-timeoff .asg-grid, [data-testid=tech-timeoff] .asg-grid { margin-top: 0.35rem; }
+
+.tech-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.15rem 0 0.1rem;
+}
+.tech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.22rem 0.55rem 0.22rem 0.4rem;
+  cursor: pointer;
+  user-select: none;
+}
+.tech-chip input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+.tech-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.tech-chip.on .tech-dot { box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(255,255,255,0.35); }
+.asg-techs-span { grid-column: 1 / -1; }
+.queue-form .tech-chip-row, .tech-job-row .tech-chip-row { flex: 1 1 100%; }
+.queue-form .field-hint, .tech-job-row .field-hint { flex: 1 1 100%; margin: 0; }

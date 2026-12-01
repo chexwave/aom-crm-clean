@@ -32,7 +32,9 @@ boat, motor, year, sn, family, received, created, workGroups[], note
 labor[]    { hours, desc, rate, source, billedHours, tech }  // hours = quoted; billedHours set at invoice review; source: desk | timesheet | system; tech = person for this line (optional; defaults to assignedTo)
 services[] { qty, desc, amount }
 parts[]    { qty, desc, price, sku, catalogId, orderStatus }  // none | needs-ordering | ordered | received  (needsOrder kept only for older records)
-assignedTo                      // technician: "AOM Shop", "Bill", "Dora", "Jeremy", or "Michael"
+assignedTo                      // primary technician name: "AOM Shop", "Bill", "Dora", "Jeremy", or "Michael" (first real tech, for older builds)
+assignedTechId                  // primary technician id (e.g. t-jeremy), kept in sync with assignedTo
+assignedTechIds[]               // all assigned technician ids; a job can have one or more people. AOM Shop / empty means unassigned
 schedule   { start, end, note, window, durationHours, tentative, allDay }  // start/end date-time (what ShopChex will show); window: any (any time that day; start is stored as that date at 12:00 so the calendar day stays stable) or timed (a specific clock time, with optional end or durationHours); tentative is set when a sales order is moved back to a quote
 approvals[] { who, when, how, note }
 payments[]  { id, date, amount, method, note, kind, cardFeeId, cardFeeAmount, parentPaymentId, paid }  // kind: deposit | payment | credit | fee
@@ -86,7 +88,7 @@ A customer may start added work as a **separate quote**. That quote still needs 
 
 ## Scheduling (ShopChex hooks)
 
-`assignedTo` and `schedule.start` are the fields ShopChex should read to place work on the yard and on the calendar. The CRM is the source of truth for the document; ShopChex displays it. Technician roster: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**.
+`assignedTo` (primary tech name), `assignedTechId` (primary tech id), `assignedTechIds` (every assigned tech id), and `schedule.start` are the fields ShopChex should read to place work on the yard and on the calendar. A job can be assigned to more than one person; it should appear for each id in `assignedTechIds`. The CRM is the source of truth for the document; ShopChex displays it. Technician roster: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**.
 
 ## Customers, boats, and motors (profiles, added Nov 29, 2026)
 
@@ -199,13 +201,15 @@ Seeded names (contact fields left blank): **Mesco**, **Donovan Marine**, **boats
 
 ## Calendar
 
-The Calendar page shows `schedule.start` / `schedule.end` from quotes, sales orders, and invoices (not estimates or archived records). Shop-only events (closed days, training, and so on) live in `aom_calendar_events`:
+The Calendar page (`calendar.js`) is the shop-wide schedule. It reads the same documents, technician roster, time-off entries, and shop hours as the rest of the CRM — nothing is stored twice.
 
-```
-id, title, start, end, note, tech
-```
-
-Clicking a sales-order event opens that record. ShopChex World will later read the same `assignedTo` and `schedule` fields; it is not connected yet.
+- **What appears:** quotes, sales orders, and invoices that have `schedule.start` (not estimates or archived records). Shop-only events (closed days, training, and so on) still live in `aom_calendar_events` (`id, title, start, end, note, tech`).
+- **Views:** Week (default; Monday–Sunday, with Monday–Saturday as normal shop days and Sunday subtly shaded as a usual day off, still usable). Each day splits jobs into **Any time that day** and **Timed jobs** (sorted by start time), and shows **Tech Time Off** banners such as "Bill — Off after 12:00 PM" or "Bill — Full day off". Month view is a full-month grid with job pills (color-coded by tech) and time-off tags; clicking a day opens Day by Tech, clicking a job opens the job panel. Day by Tech is a single day in columns for each tech (Bill, Dora, Jeremy, Michael, AOM Shop).
+- **Filters:** previous / today / next; filter by tech or stage (Sales Orders, Quotes / Tentative, In Progress, Completed); toggles to show or hide quote/tentative jobs and completed jobs.
+- **Unscheduled queue:** the same list as the Techs page (`jobsNeedingAssignOrSchedule`) — open sales orders and quotes with labor that still need a date or a real person. Jobs sitting with AOM Shop stay in this list until someone is picked, even if they already have a date.
+- **Scheduling from the calendar:** clicking a job opens a side panel to view details, jump to the Work record, or reschedule / reassign (date, any time vs a specific clock time, one or more techs) using the same Time Off / Sunday amber warning as the Techs page (`scheduleConflicts` / `scheduleConflictsAll`). Warnings check every assigned tech and name whoever is off. Clicking an empty day, or **+ Add Time Off**, lets you schedule a job from the queue onto that day or add a `techs[].timeOff` entry. Warnings never hard-block a save.
+- **More than one tech:** a job assigned to two or more people (for example Bill and Jeremy) shows in each of their Day by Tech columns, with a small "with Jeremy" / "with Bill" badge. Week and month pills show every assigned tech's color dot. Filtering by any of those techs shows the job. The Techs page lists the job under each assigned person.
+- ShopChex World will later read the same `assignedTo`, `assignedTechId`, `assignedTechIds`, `schedule`, `techs[].timeOff`, and `techs[].availability` fields; the Calendar shows an "Open in ShopChex (3D) — coming soon" note until that app is connected.
 
 ## Company profile
 
@@ -255,11 +259,12 @@ AOM Shop is the unassigned pool. Sales orders that are still assigned to AOM Sho
 
 ### Assignment and schedule on a document
 
-- `assignedTo` is the primary technician (a name from the roster, or blank / AOM Shop when unassigned).
+- `assignedTo` is the primary technician name (a name from the roster, or blank / AOM Shop when unassigned). `assignedTechId` is that person's id. Both stay in sync with the first real person in `assignedTechIds`.
+- `assignedTechIds` is the full list of assigned technician ids. A job can have one, two, or more people. Techs named on `labor[].tech` are included when they are not already on the list. If no real person is assigned, the list is empty or contains only AOM Shop, and the job stays in the Unassigned / Needs scheduling queue.
 - `schedule.start` / `schedule.end` are the date and time ShopChex will show. `schedule.window` is `any` (any time that day; `allDay` is true, and `start` is stored as that date at 12:00 so the calendar day is stable) or `timed` (a specific clock time, with an optional `end` or `durationHours`). Older records that used morning / afternoon / all-day blocks are treated as a specific time, except all-day, which is treated as any time that day.
-- `schedule.tentative` is true when a sales order is moved back to a quote; the tech and date are kept until someone saves them again.
-- A labor line may have its own `labor[].tech` when more than one person helps on a job. If that field is blank, the line uses `assignedTo`. Saving the primary tech can also fill blank labor-line techs.
-- Quote → Sales Order still requires a technician and a scheduled start when the record has labor or a service. A date with `window: any` counts as scheduled.
+- `schedule.tentative` is true when a sales order is moved back to a quote; the techs and date are kept until someone saves them again.
+- A labor line may have its own `labor[].tech`. If that field is blank, the line uses the primary `assignedTo`. Saving the assignment can also fill blank labor-line techs with the primary tech.
+- Quote → Sales Order still requires a technician and a scheduled start when the record has labor or a service. A date with `window: any` counts as scheduled. Time-off and Sunday warnings check every assigned tech.
 
 TimeChex will read and write `timesheets[]` on the sales order (`id, date, tech, hours, notes, needParts, extraLabor, jobComplete, source`). Until that app is connected, the Techs page and the sales order can accept a manual entry. Hours logged on the Techs page are this same list.
 
