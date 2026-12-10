@@ -96,3 +96,13 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - Sample seed: Alex Rivera estimate (`j-rivera`) Winterize Labor is 2–4 hrs; Jordan Hale quote (`j-hale`) water pump is 2–4 hrs.
 - Script version tag: `est1`.
 - Test script: `/workspace/aom/tools/crm_estimates.py` (screens: `/workspace/aom/screens/crm-est-range-edit.png`, `crm-quote-print.png`, `crm-est-send.png`, plus a 1280px description-width check).
+
+## TimeChex link (Dec 9, 2026)
+- `timechex-link.js` (+ styles at the end of `timesheets.css`): *Send to TimeChex* (job list file) and *Import TimeChex timesheet* (preview, then apply) on the Timesheets page. The old book import is now labeled *Load TimeChex backup*.
+- Phones: the header clock is hidden under 600px wide (it pushed the page wider than the screen).
+- Test: `python3 -m http.server 8090 --directory /workspace/aom/crm` and TimeChex `dist` on :4199, then `/workspace/aom/tools/pwvenv/bin/python /workspace/aom/tools/crm_timechex_link.py` (full round trip: CRM send → TimeChex import → punch → TimeChex file → CRM import, twice).
+
+## Labor balance (Dec 9, 2026)
+- No separate TimeChex labor lines any more. Worked time is the log (`timesheets[]`); the sales order shows a computed labor balance: quoted labor starts it below zero, worked time adds to it ("1h under quote", "2h over quote", "Right on quote"; no minus signs). Code: `timechex-link.js` (balance, card, Invoice review, billing, migration), card is placed in `work.js` after the labor total, badges in the Work list and board cards.
+- Invoice review: one "Labor to bill" row (Quoted, Worked, Balance, Hours to bill, Bill worked, Bill quoted, Why different). Details and edge cases are in DATA-MODEL.md ("Labor balance", "Billing on a sales order").
+- Phones: the balance and billing cards are stacked, three small stat boxes in a row; wide tables still scroll inside their box.

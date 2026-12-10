@@ -843,9 +843,11 @@
           <p class="muted-copy">Everyone's hours, sectioned by employee, then by day and customer. Hours come from the TimeChex phone app (imported here) or from entries already on a sales order.</p>
         </div>
         <div class="page-head-actions">
-          <button type="button" class="primary-btn" data-testid="ts-import-btn" onclick="openTsImport()">Import from TimeChex</button>
+          ${window.TimeChexLink ? window.TimeChexLink.renderHeadButtons() : ""}
+          <button type="button" class="ghost-btn" data-testid="ts-import-btn" onclick="openTsImport()">Load TimeChex backup</button>
         </div>
       </div>
+      ${window.TimeChexLink ? window.TimeChexLink.renderSendNote() : ""}
 
       <div class="ts-toolbar">
         <div class="seg" role="tablist" aria-label="Date range">
@@ -877,7 +879,8 @@
       ${showNames.map(name => renderEmployee(name, filtered.filter(e => e.tech === name), techs.find(t => t.name === name))).join("")}
       ${!showNames.some(n => filtered.some(e => e.tech === n)) ? `<p class="muted-copy ts-empty" data-testid="ts-empty">No timesheet entries in this date range.</p>` : ""}
     </div>
-    ${tsImportOpen ? renderImportModal() : ""}`;
+    ${tsImportOpen ? renderImportModal() : ""}
+    ${window.TimeChexLink ? window.TimeChexLink.renderSheetModal() : ""}`;
   }
 
   function renderUnmatched(rows) {
@@ -1038,7 +1041,7 @@
     return `
     <div class="ts-modal-back" data-testid="ts-import-backdrop" onclick="closeTsImport()"></div>
     <div class="ts-modal" data-testid="ts-import-modal" role="dialog" aria-labelledby="ts-import-title">
-      <h3 id="ts-import-title">Import from TimeChex</h3>
+      <h3 id="ts-import-title">Load TimeChex backup</h3>
       <p class="muted-copy">Paste or choose a TimeChex 1.0 book (<code>kind: "timechex-book"</code>) or a <code>timechex-hours</code> packet. Re-importing the same punches will not double the hours.</p>
       <label class="ts-file">Choose a JSON file
         <input type="file" accept="application/json,.json" data-testid="ts-import-file" onchange="handleTsImportFile(event)">

@@ -64,12 +64,12 @@ Display number is **`{Prefix}-{NNNNN}`**, with abbreviated prefixes **EST**, **Q
 1. **Estimate → Quote** requires a customer and at least one part, labor, or service line. Otherwise the user gets a clear message and the stage does not change.
 2. **Quote → Sales Order** requires a recorded customer approval (who / when / how) and a collected deposit that meets the required amount, or a recorded override. If the quote has labor or a service, a technician must be assigned and a date/time must be scheduled. The sales order is **assigned to that technician**. The technician also gets a full copy of the sales order (TimeChex will show this later; the CRM is the source of truth). **AOM Shop** is the assignee only when no technician is assigned.
 3. **Parts need ordering is a flag, not an assignment.** Each part has an order status: none, needs ordering, ordered, or received. The flag is visible on the CRM and on the technician’s copy (`techFlags.partsNeedOrdering`). Work can start without every part in hand, so the flag is **independent of progress**: a sales order can be In progress (or Needs scheduling, or Ready for invoicing) **and** have parts flagged. The shop does not reassign the sales order to AOM Shop just because parts need to be ordered. There is no automatic $0 “Order parts” labor line.
-4. **Sales Order → Invoice** is triggered when a timesheet entry is marked **Job Complete** (or the manual “Mark job complete (from timesheet)” stand-in). A review screen walks the history and shows **quoted labor hours vs timesheet-recorded hours**, with an editable **hours to bill** (default = quoted). The invoice total uses billed hours. The billing decision is written to the history log.
+4. **Sales Order → Invoice** is triggered when a timesheet entry is marked **Job Complete** (or the manual “Mark job complete (from timesheet)” stand-in). A review screen walks the history and shows **quoted vs worked labor hours** and the labor balance, with an editable **hours to bill** (default = worked; quoted if nothing was worked). The invoice total uses billed hours. The billing decision is written to the history log.
 5. **Invoice → Archive** when the amount due is $0 or the customer has a credit.
 
 ## Timesheets (TimeChex hooks)
 
-Timesheet entries live on the **sales order** as a **separate log**. They do not automatically add or change labor lines. Each entry can flag “needs parts” or “extra labor,” and can carry **Job Complete**. When the invoice is created, the shop compares quoted hours with recorded timesheet hours and chooses hours to bill. Entries can be added by hand in the CRM, and TimeChex posts to the same `timesheets[]` list using the document’s `punchId` or `jobNumber`. TimeChex shows the technician a full copy of the sales order including the **parts need ordering** flag (`techFlags`).
+Timesheet entries live on the **sales order** as a **log**. Entries added by hand or from a TimeChex backup do not change labor lines. A timesheet file imported with *Import TimeChex timesheet* adds log entries too and feeds the labor balance (see *TimeChex link files* below); it never adds labor lines. Each entry can flag “needs parts” or “extra labor,” and can carry **Job Complete**. When the invoice is created, the shop compares quoted hours with recorded timesheet hours and chooses hours to bill. Entries can be added by hand in the CRM, and TimeChex posts to the same `timesheets[]` list using the document’s `punchId` or `jobNumber`. TimeChex shows the technician a full copy of the sales order including the **parts need ordering** flag (`techFlags`).
 
 ### Timesheets page and TimeChex import (updated Nov 30, 2026)
 
@@ -102,6 +102,64 @@ Hours are saved to the nearest minute (two decimal hours). Editing a note is alw
 
 The TimeChex phone app will later read and write this same `timesheets[]` list using the document’s `punchId` or `jobNumber`. Until that wiring is in place, hours are imported from a book / JSON file on the Timesheets page, and can still be added by hand on a sales order or on a tech’s Hours log. AOM Shop is a job bucket, not a person, and does not get a timesheet section.
 
+
+### TimeChex link files (added Dec 9, 2026)
+Two plain JSON files go between the CRM and the TimeChex phone app (email them; no sync yet).
+
+**Job list, CRM → TimeChex** (`timechex-jobs` v1, `TimeChex-jobs-YYYY-MM-DD.json`, Timesheets page → *Send to TimeChex*):
+`{ format:"timechex-jobs", version:1, generatedAt, source:{id, app:"AOM CRM", shop}, jobs:[…], closed:[{so, number, reason}] }`.
+- `jobs` = every open Sales Order with labor or service on it (`docStage === "Sales Order"`, not merged, `hasLaborOrService`):
+  `{ so (docNum, e.g. "10004"), number (displayJobNumber, "SO-10004"), customer, boat, motor, location (boat location),
+  description (labor/service lines, else work groups), status (subState), techs, scheduled, parts:[{qty, desc, sku, status:orderStatus}], requests (open techRequests) }`.
+- `closed` = numbers that are Invoice (`invoiced`), Archive (`archived`) or merged. TimeChex also closes any job from this
+  `source.id` that is missing from a newer list (e.g. a sales order moved back to Quote).
+- `source.id` is made once and kept in `aom_source_id`. The last send is kept in `aom_timechex_sent` (shown on the page).
+- One file is a full snapshot. TimeChex ignores a file older than the last one it loaded.
+
+**Timesheet, TimeChex → CRM** (`timechex-timesheet` v1, `TimeChex-timesheet-<worker>-<from>[-to-<to>].json`, Timesheets page → *Import TimeChex timesheet*):
+`{ format, version:1, id, generatedAt, app, worker:{name}, from, to, rounding, numberLabel, days:[{date, exactHours, roundedHours}], entries:[…], totals:{exactHours, roundedHours, unlinked} }`.
+Each entry: `{ id, date, customer, shop, so, linked, number, work, start, end, running, exactMinutes, exactHours, roundedHours, breakMinutes, status, statusLabel, finished, parts:[{name, qty}], notes:[], requests:[{kind, text}], ranges }`.
+`roundedHours` follow the TimeChex rounding setting (per customer per day; balanced mode gives Shop the difference), split across sessions of the same customer that day.
+The file format did not change when the labor balance was added (Dec 9, 2026).
+
+Import rules: a preview is shown first. Match is by `so` = `docNum` (non-merged, Sales Order preferred), then by `number`.
+- Matched → one entry on `jobs[].timesheets[]` (`id "ts-tcx-…"`, `source:"timechex-timesheet"`, `hours` = rounded, `exactHours`/`exactMinutes` kept,
+  `requests`, `jobComplete` = finished). **No labor line is added.** The entry is the worked-time log (who, date, exact and rounded hours) and counts in the labor balance.
+  New requests are added to `jobs[].techRequests` (`{kind, text, from, date, resolved:false}`) and to history. Finished → `jobComplete = true` → "Ready for invoicing".
+- Shop → `aom_shop_timesheets` only (never billable). No match → `aom_unmatched_timesheets` (attach from the "Not matched" list; attaching only adds the log entry). Still running → skipped.
+
+**Labor balance** (computed, never stored; `TimeChexLink.laborBalance(job)`):
+- `quoted` = sum of the sales order's quoted labor lines (`labor[].hours`, not "Order parts", not `fromWorked`). `worked` = sum of `timesheets[].hours` that are billable job entries (TimeChex, hand-added, or Techs page).
+- `balance = worked − quoted`. The quote starts the balance below zero; each timesheet adds to it. Shown in plain words, never with a minus sign:
+  `1h 30m under quote` (green), `2h over quote` (red), `Right on quote`. Time is written like `4h`, `1h 30m`, `45m`.
+  No quoted labor: `Xh worked, no labor quoted`. No labor and no time: nothing is shown.
+- Where it shows: the Labor block of the sales order (card with Quoted, Worked so far, Balance, and the worked-time log), a badge on the Work list and board cards (sales orders only), and Invoice review.
+- Once invoiced the card shows the snapshot taken at invoicing (`billing.quoted`, `billing.worked`).
+
+**Billing on a sales order** (`jobs[].billing`, additive):
+```
+billing { adjusted,      // hours to bill differ from the default (worked, or quoted when nothing was worked)
+          hours,         // hours to bill
+          note,          // "Why different"
+          workedAt,      // worked hours when the draft was saved
+          final,         // true once the invoice is created; then quoted/worked/billedAt are the snapshot
+          quoted, worked, billedAt }
+tcxFlags[] { kind:"changed"|"added", entryId, text, pending:{hours, exactHours, exactMinutes, start, end}, at }
+labor[] { …, fromWorked:true }   // only when nothing was quoted: one line made at invoicing from the billed worked hours
+```
+- **Invoice review** has one row ("Labor to bill") with Quoted, Worked, Balance, editable **Hours to bill**, one-tap **Bill worked** and **Bill quoted**, and a **Why different** note shown only when billed ≠ worked.
+  Default hours to bill = worked; if nothing was worked yet it starts at quoted (so a sales order with no time does not bill 0).
+  Draft hours are saved to `billing` while typing, so a later import knows billing was already adjusted.
+- Row choice: with **one** quoted labor line the row is that line. With **several** quoted lines it is one combined row (worked time belongs to the job, not to a line, so splitting it would be a guess).
+  `distributeBilled` keeps each line at its quoted hours and puts the difference on the last line (spilling back to earlier lines if it would go below 0), so every invoice line has clean numbers and keeps its own rate.
+  With **no** quoted labor the row is "Labor worked (no labor was quoted)": billing hours > 0 adds one labor line at the shop Tech rate (`fromWorked`); 0 adds none.
+- Creating the invoice sets `labor[].billedHours` from the distribution (the invoice and totals already use billed hours), writes `billing.final`, and writes "Labor billing decided" to history with quoted, worked, billed, and the reason.
+  Moving an invoice back to Sales Order clears `billedHours`, `billing`, and `fromWorked` lines.
+- **No double billing:** worked time never becomes its own labor line. The invoice labor is the billed hours, once.
+- Re-import: the same file again changes nothing. Changed hours update the same log entry while billing is not adjusted (the balance follows). If billing was already adjusted or the sales order is invoiced,
+  the log is **not** overwritten: the change is kept in `tcxFlags` (`pending`), history says "TimeChex hours changed, needs a look", and the sales order shows **Use TimeChex hours** / **Keep log hours**.
+  A brand-new entry on such a sales order is added and flagged `added`.
+- Older versions (Dec 9, first version) made separate `source:"timechex"` labor lines. They are removed at load ("Labor lines from TimeChex removed" in history); the time stays in the log.
 
 ## Moving back a stage
 

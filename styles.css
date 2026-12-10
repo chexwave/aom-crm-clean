@@ -2412,3 +2412,15 @@ header {
   grid-template-columns: auto minmax(260px, 1fr) 28px;
 }
 .more-link-strong { color: var(--navy); font-weight: 750; }
+
+/* Phones: the header clock pushed the page wider than the screen (it sat off the right edge anyway,
+   and it made pop-ups run off the side). Hide it on narrow screens. */
+@media (max-width: 600px) {
+  .header-clock { display: none; }
+}
+
+/* Phones: wide tables (timesheet log, invoice review) scroll sideways inside their own box instead of pushing the page wider than the screen. */
+@media (max-width: 700px) {
+  .section { overflow-x: auto; }
+}
+

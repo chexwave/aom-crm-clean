@@ -76,6 +76,7 @@ function openDoc(id) {
 
 function docChips(j) {
   const chips = [`<span class="sub-badge">${esc(subState(j))}</span>`];
+  if (typeof tcxBalanceBadge === "function" && tcxBalanceBadge(j)) chips.push(tcxBalanceBadge(j));
   if (partsNeedOrdering(j) && docStage(j) !== "Archive") chips.push(`<span class="sub-badge flag">Parts need ordering</span>`);
   return chips.join(" ");
 }

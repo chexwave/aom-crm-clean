@@ -1206,7 +1206,7 @@ function renderBoard() {
         <div class="meta">${esc(jobLabel(j))} · Punch ID ${esc(punchLabel(j))}${j.assignedTo ? " · " + esc(j.assignedTo) : ""}</div>
       </div>
       <div class="job-row-side">
-        ${stageBadge(j)}
+        ${stageBadge(j)}${typeof tcxBalanceBadge === "function" ? tcxBalanceBadge(j) : ""}
         <span class="hub-amt">${docStage(j) === "Invoice" ? money(Math.max(0, amountDue(j))) + " due" : money(jobAmount(j))}</span>
       </div>
     </div>`;
@@ -1554,7 +1554,7 @@ function renderMerge(id) {
 
 function laborBillingTable(j, editable) {
   const recordedTotal = timesheetHours(j);
-  const billable = (j.labor || []).map((l, i) => ({ l, i })).filter(({ l }) => !isOrderPartsLine(l));
+  const billable = (j.labor || []).map((l, i) => ({ l, i })).filter(({ l }) => !isOrderPartsLine(l) && l.source !== "timechex");
   const single = billable.length === 1;
   const rows = billable.map(({ l, i }) => {
     const quoted = quotedHours(l);
@@ -1576,9 +1576,9 @@ function laborBillingTable(j, editable) {
     <h3 class="hub-subhead">Labor to bill</h3>
     <p class="muted-copy">Timesheets stay a separate log. Quoted hours and hours recorded on timesheets are shown side by side. The shop decides <strong>hours to bill</strong> for each line (default is the quoted hours). The invoice total uses billed hours. Timesheet recorded in total: <strong>${recordedTotal}</strong> hrs.</p>
     <table class="data-table billing-table" id="billing-table">
-      <thead><tr><th>Labor</th><th>Quoted hours</th><th>Timesheet recorded</th><th>Hours to bill</th><th>Amount</th></tr></thead>
+      <thead><tr><th>Labor</th><th><span class="bill-wide">Quoted hours</span><span class="bill-narrow">Quoted</span></th><th><span class="bill-wide">Timesheet recorded</span><span class="bill-narrow">Recorded</span></th><th><span class="bill-wide">Hours to bill</span><span class="bill-narrow">To bill</span></th><th>Amount</th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><td>Timesheet total</td><td>${billable.reduce((s,x)=>s+quotedHours(x.l),0)}</td><td>${recordedTotal}</td><td id="billing-preview-hours">${billable.reduce((s,x)=>s+((x.l.billedHours!=null&&x.l.billedHours!=="")?billedHoursOf(x.l):quotedHours(x.l)),0)}</td><td></td></tr></tfoot>
+      <tfoot><tr><td><span class="bill-wide">Timesheet total</span><span class="bill-narrow">Total</span></td><td>${billable.reduce((s,x)=>s+quotedHours(x.l),0)}</td><td>${recordedTotal}</td><td id="billing-preview-hours">${billable.reduce((s,x)=>s+((x.l.billedHours!=null&&x.l.billedHours!=="")?billedHoursOf(x.l):quotedHours(x.l)),0)}</td><td></td></tr></tfoot>
     </table>`;
 }
 

@@ -121,7 +121,7 @@ function renderBoard() {
       </td>
       <td>${esc(j.customerName || "No customer yet")}</td>
       <td>${j.boat || j.motor ? `${esc(j.boat || "Motor only")}<div class="meta">${esc(j.motor || "No motor")}</div>` : `<span class="meta">No boat or motor</span>`}</td>
-      <td><span class="sub-badge">${esc(sub)}</span></td>
+      <td><span class="sub-badge">${esc(sub)}</span>${typeof tcxBalanceBadge === "function" ? tcxBalanceBadge(j) : ""}</td>
       <td>${esc(typeof formatJobTechs === "function" ? formatJobTechs(j) : (j.assignedTo || "—"))}</td>
       <td>${esc(sched)}</td>
       <td class="work-flags">${flag ? `<span class="sub-badge flag">Parts need ordering</span>` : "—"}</td>
@@ -417,12 +417,12 @@ function renderJob(id) {
   const tsBlock = (stage === "Sales Order" || (j.timesheets || []).length) ? `
     <div class="section" id="timesheet-section" data-testid="timesheet-section">
       <h2>Timesheet log</h2>
-      <p class="muted-copy">Timesheet hours are a separate log attached to this sales order. They do not change the labor lines automatically. When the invoice is created, the shop compares quoted hours with recorded hours and decides how much to bill. Entries also come from the TimeChex phone app (imported on the Timesheets page) or can be added by hand. A Job Complete flag tells the CRM this sales order is ready for invoicing — the shop still reviews hours before the invoice is created.</p>
+      <p class="muted-copy">Timesheet hours are a log attached to this sales order. They do not add labor lines. Quoted labor starts the labor balance below zero, and each timesheet adds worked time to it. In Invoice review you choose the hours to bill. A Job Complete flag tells the CRM this sales order is ready for invoicing — the shop still reviews hours before the invoice is created.</p>
       ${(j.timesheets || []).length ? `<table class="data-table"><thead><tr><th>Date</th><th>Tech</th><th>Hours</th><th>Flags</th><th>Notes</th></tr></thead><tbody>
         ${j.timesheets.map(t => `<tr data-testid="ts-row" data-id="${t.id || ""}">
           <td>${esc(fmtDate(t.date))}${t.start && t.end ? `<div class="meta">${esc(t.start)}–${esc(t.end)}</div>` : ""}</td>
           <td>${esc(t.tech)}</td>
-          <td>${t.hours}</td>
+          <td>${t.exactMinutes && typeof TimeChexLink !== "undefined" ? esc(TimeChexLink.hmText(t.exactMinutes / 60)) + `<div class="meta">${esc(TimeChexLink.hmText(t.hours))} rounded</div>` : t.hours}</td>
           <td>${[t.needParts ? "Needs parts" : "", t.extraLabor ? "Extra labor" : "", t.jobComplete ? "Job Complete" : "", t.editedAt ? "Edited" : "", t.source === "timechex" || t.source === "timechex-manual" || t.source === "timechex-import" ? "TimeChex" : ""].filter(Boolean).join(" · ") || "—"}</td>
           <td>${esc(t.notes || "")}</td>
         </tr>`).join("")}
@@ -545,6 +545,7 @@ function renderJob(id) {
           <div id="labor-lines">${(j.labor || []).map((l, i) => lineLabor(j.id, i, l)).join("") || "<p class='muted-copy'>No labor yet.</p>"}</div>
           ${locked ? "" : `<button class="btn secondary" onclick="addLine('${j.id}','labor')">+ Labor</button>`}
           <div class="total" data-testid="labor-total">${typeof laborTotalText === "function" ? laborTotalText(j) : money(laborTotalOf(j))}</div>
+          ${typeof tcxBalanceCard === "function" ? tcxBalanceCard(j) : ""}
         </div>
         <div class="lines-rest sections-grid">
           <div>
@@ -740,7 +741,9 @@ function applyMoveBack(id, reason) {
     j.stage = "Sales Order";
     j.status = "Sales Order";
     j.archivedAt = "";
+    j.labor = (j.labor || []).filter(l => !(l && l.fromWorked));
     (j.labor || []).forEach(l => { if (l && l.billedHours != null) delete l.billedHours; });
+    delete j.billing;
     note = " Lines are open for editing again. Deposits, payments, and timesheets were kept. Hours to bill from the last invoice review were cleared so the next review starts from the quoted hours.";
   } else if (from === "Archive" && to === "Invoice") {
     j.stage = "Invoice";

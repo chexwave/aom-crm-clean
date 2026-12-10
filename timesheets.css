@@ -220,3 +220,101 @@
   .ts-notes { grid-column: 1 / -1; }
   .ts-unmatched-row { grid-template-columns: 1fr; }
 }
+
+/* TimeChex link (AD-16): send the job list, import a timesheet with a preview */
+button.tcx-send-btn, .tcx-send-btn { background: #0E7C6B; border-color: #0E7C6B; }
+.tcx-send-note { margin: 0.2rem 0 0.8rem; font-size: 0.85rem; }
+.tcx-send-result { display: flex; flex-direction: column; gap: 0.15rem; margin: 0.2rem 0 0.8rem; padding: 0.6rem 0.8rem; border-radius: 10px; background: #E7F6EF; border: 1px solid #9AD8BC; color: #0B3B2A; font-size: 0.88rem; }
+.tcx-send-result strong { font-size: 0.95rem; }
+.tcx-modal { max-height: 88vh; overflow-y: auto; }
+.tcx-who { margin: 0.2rem 0; }
+.tcx-counts { margin: 0.2rem 0 0.4rem; font-weight: 700; }
+.tcx-warn { margin: 0.2rem 0 0.5rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: #FFF4DB; color: #6B4A00; font-size: 0.85rem; }
+.tcx-rows { list-style: none; margin: 0; padding: 0; }
+.tcx-row { padding: 0.5rem 0.2rem; border-bottom: 1px solid #E3E7EE; }
+.tcx-row-top { display: flex; justify-content: space-between; gap: 0.5rem; }
+.tcx-hours { font-weight: 700; white-space: nowrap; }
+.tcx-row-sub { font-size: 0.8rem; color: #5B6B82; margin-top: 0.1rem; }
+.tcx-row-act { font-size: 0.8rem; margin-top: 0.2rem; color: #33445C; }
+.tcx-tag { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; font-weight: 700; font-size: 0.75rem; background: #E3E7EE; color: #33445C; }
+.tcx-add .tcx-tag, .tcx-update .tcx-tag { background: #DDF3E8; color: #0B6B45; }
+.tcx-unmatched .tcx-tag { background: #FDE2E2; color: #9B1C1C; }
+.tcx-dupe .tcx-tag, .tcx-running .tcx-tag, .tcx-skip .tcx-tag { background: #EEF0F4; color: #66748A; }
+.tcx-shop .tcx-tag, .tcx-shop-update .tcx-tag { background: #E4ECFB; color: #1E3A8A; }
+button.tcx-send-btn:hover, .tcx-send-btn:hover { background: #0A5E51; border-color: #0A5E51; }
+
+/* Labor balance (quote vs worked) on the sales order, lists, and Invoice review */
+.bal-pill { display: inline-block; margin: 0.2rem 0 0 0.3rem; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; background: #E3E7EE; color: #33445C; }
+.bal-pill.bal-under { background: #DDF3E8; color: #0B6B45; }
+.bal-pill.bal-over { background: #FDE2E2; color: #9B1C1C; }
+.bal-pill.bal-even { background: #E4ECFB; color: #1E3A8A; }
+.tcx-bal { font-weight: 700; white-space: nowrap; }
+.tcx-bal-under { color: #0B6B45; }
+.tcx-bal-over { color: #9B1C1C; }
+.tcx-balance, .tcx-bill { margin-top: 0.8rem; padding: 0.7rem 0.8rem; border: 1px solid #D5DCE6; border-left-width: 6px; border-radius: 12px; background: #fff; color: var(--navy); }
+.tcx-balance.bal-under { border-left-color: #12A06A; background: #F3FBF7; }
+.tcx-balance.bal-over { border-left-color: #D64545; background: #FFF6F6; }
+.tcx-balance.bal-even { border-left-color: #3B6FD4; background: #F4F7FD; }
+.tcx-balance.bal-plain { border-left-color: #9AA7BA; }
+.tcx-bal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 0.6rem; }
+.tcx-bal-text { font-size: 1.15rem; font-weight: 800; }
+.tcx-balance.bal-under .tcx-bal-text, .bal-text.bal-under { color: #0B6B45; }
+.tcx-balance.bal-over .tcx-bal-text, .bal-text.bal-over { color: #B42323; }
+.tcx-bal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.5rem; }
+.tcx-bal-grid > div { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.4rem 0.5rem; border-radius: 8px; background: rgba(255,255,255,0.75); border: 1px solid #E3E7EE; min-width: 0; }
+.tcx-bal-grid span { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #5B6B82; }
+.tcx-bal-grid b { font-size: 1.02rem; overflow-wrap: anywhere; }
+.tcx-bal-note { margin: 0.5rem 0 0; font-size: 0.8rem; }
+.tcx-worklog { margin-top: 0.5rem; font-size: 0.88rem; }
+.tcx-worklog ul { list-style: none; margin: 0.2rem 0 0; padding: 0; }
+.tcx-worklog li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px dashed #D5DCE6; }
+.tcx-flags { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.tcx-flag { padding: 0.5rem 0.6rem; border-radius: 8px; background: #FFF4DB; color: #6B4A00; font-size: 0.85rem; }
+.tcx-flag-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.tcx-tag-flag { background: #FDE2E2; color: #9B1C1C; }
+.tcx-bill-title { font-size: 1rem; }
+.tcx-bill-explain { margin: 0.3rem 0 0; font-size: 0.8rem; }
+.tcx-bill-label { display: block; margin-top: 0.7rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #5B6B82; }
+.tcx-bill-input { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+.tcx-bill-input input[type=number] { width: 6rem; font: inherit; font-size: 1.1rem; font-weight: 800; color: var(--navy); border: 2px solid #9AA7BA; border-radius: 8px; padding: 0.4rem 0.5rem; }
+.tcx-bill-input .btn { padding: 0.45rem 0.7rem; font-size: 0.85rem; }
+.tcx-why { margin-top: 0.5rem; }
+.tcx-why[hidden] { display: none; }
+.tcx-why label { display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #8A5A00; }
+.tcx-why textarea { width: 100%; box-sizing: border-box; font: inherit; border: 2px solid #E6C07B; border-radius: 8px; padding: 0.4rem 0.5rem; background: #FFFBF2; resize: vertical; }
+.tcx-bill-total { display: flex; justify-content: space-between; margin-top: 0.5rem; padding: 0.45rem 0.7rem; border-radius: 10px; background: #EEF3FA; font-size: 0.92rem; }
+.tcx-bill-total b { font-size: 1.02rem; }
+.tcx-bill-final { display: flex; justify-content: space-between; margin-top: 0.5rem; }
+.tcx-both-note { margin: 0.3rem 0 0.4rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: #FFF4DB; color: #6B4A00; font-size: 0.85rem; }
+.tcx-lines { margin: 0.4rem 0 0.6rem; padding: 0.5rem 0.7rem; border-radius: 10px; background: #F4F7FB; }
+
+/* Phones: a labor line was split into 4 skinny columns (hours, description, amount, x) and the tech picker sat on its own row.
+   Put each line on two rows: hours + description + x, then tech + amount. */
+@media (max-width: 800px) {
+  .line.labor-tech {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    grid-template-areas: "hrs hrs del" "desc desc desc" "tech tech amt";
+    row-gap: 0.3rem;
+  }
+  .line.labor-tech > .hrs-range { grid-area: hrs; }
+  .line.labor-tech > .line-desc { grid-area: desc; min-width: 0; width: 100%; }
+  .line.labor-tech > button { grid-area: del; justify-self: end; }
+  .line.labor-tech > select { grid-area: tech; grid-column: auto; }
+  .line.labor-tech > .line-amt { grid-area: amt; justify-self: end; align-self: center; }
+  .line.labor-tech.line-head { display: none; }
+}
+
+/* Phones: the quoted "Labor to bill" table fits the screen (smaller padding, headings can wrap). */
+@media (max-width: 700px) {
+  .billing-table th, .billing-table td { padding: 0.5rem 0.25rem; font-size: 12.5px; }
+  .billing-table td { white-space: normal; }
+  .billing-table th { white-space: normal; letter-spacing: 0.03em; }
+  .billing-table input[type=number] { width: 4.2rem !important; }
+}
+
+.bill-narrow { display: none; }
+@media (max-width: 700px) {
+  .bill-wide { display: none; }
+  .bill-narrow { display: inline; }
+  .billing-table th { white-space: nowrap; }
+}
