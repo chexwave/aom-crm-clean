@@ -673,7 +673,7 @@ function renderNeedsOrdering() {
               actions += `<button type="button" class="ghost-btn" onclick="show('part','${r.part.id}')">Receive stock</button>`;
             }
             return `<tr>
-              <td><strong>${esc(name)}</strong>${r.unlisted ? ` <span class="sub-badge not-catalog">Not in catalog</span>` : ""}${sku ? `<div class="muted-copy inv-mono">${esc(sku)}</div>` : ""}</td>
+              <td><strong>${esc(name)}</strong>${r.unlisted ? ` <span class="sub-badge not-catalog">Not in catalog</span>` : ""}${sku ? `<div class="muted-copy inv-mono">${esc(sku)}</div>` : ""}${r.line && r.line.vendorUnknown && r.line.vendorHint ? `<div class="muted-copy" data-testid="vendor-hint-text">Where to look: ${esc(r.line.vendorHint)}</div>` : ""}</td>
               <td class="inv-stock">${invQtyLabel(r.qty)}</td>
               <td>${from}</td>
               <td><span class="sub-badge ${stCls}">${esc(stLabel)}</span></td>
@@ -1365,7 +1365,7 @@ updateLine = function(jid, type, i, field, val) {
   if (type === "parts" && field === "price") {
     const j = jobs.find(x => x.id === jid);
     const line = j && j.parts && j.parts[i];
-    if (line) line.priceSuggested = false;
+    if (line) { line.priceSuggested = false; line.priceTyped = true; }
   }
   return _updateLineR2(jid, type, i, field, val);
 };

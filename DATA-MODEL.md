@@ -387,3 +387,21 @@ Official manufacturer home pages may be seeded when they have been checked. Cate
 - **Records with no unit:** `boatId: ""` and `motorIds: []` is valid (parts or counter work). A boat with zero motors and a loose motor with no boat are valid too. Record pages show one plain line; the invoice leaves out the Boat/Motor box entirely, or titles it "Boat" or "Motor" as fits.
 - **Privacy:** past jobs from earlier owners show only inside the CRM. Invoices, estimates, and quotes print only that record's own data.
 - Seed version flag `aom_profiles_v` = 2.
+
+## Estimate parts: unknown vendor, notes, parts markup, saved part rows (Dec 10, 2026)
+Additive fields only; older records load unchanged.
+```
+parts[] { …, vendorUnknown: true,   // "Unknown vendor" picked. vendorId stays "". Never added to the vendor list.
+          vendorHint,               // optional "Vendor name or where to look", kept on this line only
+          priceTyped: true }        // the price was typed in by hand, so a markup change leaves it alone
+jobs[].partsMarkupPct               // parts markup % for this record. Missing = shop markup from Company settings.
+```
+- **Unknown vendor:** the part's Vendor picker has "Unknown vendor" right under "No vendor". Picking it shows an optional "Vendor name or where to look" box. On the parts-to-order list (Parts page → Needs ordering) these lines are grouped first under **Vendor needed**, with "Where to look". Once the record is a **Sales Order**, the line shows **Add this vendor to my vendor list**: it adds the hint name as a new vendor (or picks it if that name is already listed) and sets it on the line. Picking a real vendor in the picker also clears the unknown flag.
+- **Notes:** the old "Donor motor / note" box is now **Notes**, hint "Anything to remember: donor motor, customer requests, access, etc." It shows on every part line, not only used/salvaged ones. Same field `donorNote`. It is not printed on the estimate, quote, sales order, or invoice.
+- **Parts markup:** a "Parts markup %" box sits at the top of the Parts section on the New Estimate form and on the estimate, quote, and sales order. It starts at the shop markup. Changing it reprices part lines that are priced from cost (price came from cost × markup, or no price yet). A price typed in by hand (`priceTyped`, or a price with no `priceSuggested`) stays. If a vendor or category has its own markup, that one is still used for its lines. It is stored on the record, so it carries from estimate to quote to sales order to invoice.
+- **Saved part rows:** each part line has **Done**. After Done it folds into one compact row: name, part #, vendor, qty × price, total, with **Edit** and ×. New lines open in edit mode. Saved records load as compact rows. Done and the record's own save read what is typed even if the box never lost focus. On the New Estimate form the inputs stay in the page when folded (hidden), so Save estimate keeps them.
+- **Buttons:** "+ Part" is now **Add part from my list** (a blank line; type or pick a part from the catalog as you type). "+ Generic part" is now **Add a part not on my list** (a blank line marked not in catalog; on a saved record it no longer asks for the name in a pop-up).
+- **Miscellaneous:** an **Add miscellaneous** button next to the part buttons adds a line named "Miscellaneous" (`misc: true`, `priceTyped: true`). Its price is always typed by hand and is never changed by the markup. The line shows "Suggested: $X (5% of the bill)" with a **Use suggested** button. Changed Dec 10, 2026 (t124u): the suggestion is now 5% of the whole bill before tax. The base is labor (low end when labor is a range) + services + parts + any shop supplies and environmental fees figured on that, leaving out Miscellaneous lines so it does not count itself. Tax and the card fee are added after everything else, so they are left out. On the New Estimate form the base is read from the typed labor, service and part rows, and the hint updates as they are typed.
+- **Scroll:** re-drawing the same record (after a change on a line) keeps the scroll position instead of jumping to the top.
+
+- **Version:** header shows v13 (Dec 10, 2026).

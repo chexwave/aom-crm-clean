@@ -106,3 +106,8 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - No separate TimeChex labor lines any more. Worked time is the log (`timesheets[]`); the sales order shows a computed labor balance: quoted labor starts it below zero, worked time adds to it ("1h under quote", "2h over quote", "Right on quote"; no minus signs). Code: `timechex-link.js` (balance, card, Invoice review, billing, migration), card is placed in `work.js` after the labor total, badges in the Work list and board cards.
 - Invoice review: one "Labor to bill" row (Quoted, Worked, Balance, Hours to bill, Bill worked, Bill quoted, Why different). Details and edge cases are in DATA-MODEL.md ("Labor balance", "Billing on a sales order").
 - Phones: the balance and billing cards are stacked, three small stat boxes in a row; wide tables still scroll inside their box.
+
+## Estimate parts (Dec 10, 2026, t122u)
+- `estimate-parts.js` + `estimate-parts.css` (loaded last): unknown vendor option and hint, Notes relabel, Parts markup % box, plain add-part button labels, Done / compact saved rows. Edit mode is kept in memory only (a WeakSet of line objects), so saved records always load compact.
+- `inventory.js`: a typed price sets `priceTyped`; the Needs ordering table shows "Where to look" for unknown-vendor lines.
+- Dec 10, 2026 (t124u): Miscellaneous suggestion changed to 5% of the whole bill before tax (labor + services + parts + supplies/environmental fees, minus Miscellaneous lines). See DATA-MODEL.md. Header version v13.
