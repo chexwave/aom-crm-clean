@@ -1261,20 +1261,24 @@ function seedSampleTimeOff(force) {
   try { localStorage.setItem("aom_timeoff_v", "1"); } catch (e) {}
 }
 
+// Phone: let a long link wrap after "/", ".", "-", "_", "?" or "=" instead of mid-word (t132u).
+function techLinkUrlHtml(url) {
+  return esc(url).replace(/([\/\.\-_\?=])/g, "$1<wbr>");
+}
 function renderTechLinksCard() {
   const links = typeof loadTechLinks === "function" ? loadTechLinks() : [];
   const linkRows = links.map((l, i) => `<tr>
     <td>${esc(l.category || "")}</td>
     <td>${esc(l.label || "")}</td>
-    <td>${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.url)}</a>` : `<span class="muted-copy">No URL yet</span>`}</td>
+    <td>${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${techLinkUrlHtml(l.url)}</a>` : `<span class="muted-copy">No URL yet</span>`}</td>
     <td><button type="button" class="ghost-btn" onclick="removeTechLink(${i})">Remove</button></td>
   </tr>`).join("");
   return `
   <section class="section">
     <h2>Manuals and parts sites</h2>
     <p class="muted-copy">Pages techs use often. Leave a URL blank if you do not have the real page yet — do not paste a guess.</p>
-    <div class="work-table-wrap">
-      <table class="data-table work-table">
+    <div class="work-table-wrap tech-links-wrap">
+      <table class="data-table work-table tech-links-table">
         <thead><tr><th>Category</th><th>Label</th><th>URL</th><th></th></tr></thead>
         <tbody>${linkRows || `<tr><td colspan="4">No links yet.</td></tr>`}</tbody>
       </table>

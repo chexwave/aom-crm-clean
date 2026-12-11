@@ -381,3 +381,10 @@
   padding: 0.04rem 0.35rem;
 }
 .cal-drawer .tech-chip-row { margin-bottom: 0.2rem; }
+
+/* Phone: keep the week grid inside the screen and let it scroll sideways in its own box (t131u). */
+@media (max-width: 1100px) {
+  .cal-layout, .cal-layout.queue-collapsed { grid-template-columns: minmax(0, 1fr); }
+  .cal-main, .cal-queue { min-width: 0; max-width: 100%; }
+  .cal-week { max-width: 100%; min-width: 0; }
+}

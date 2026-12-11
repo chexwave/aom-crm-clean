@@ -135,3 +135,9 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - Folded rows show "1 × $21.95" (no "customer cost"); edit mode keeps the Customer cost column label.
 - Typing: autofill guard no longer sets readonly on focus, so the first typed letter is kept.
 - Cache-bust `?v=v14c`.
+
+## Phone overflow fixes (local, not pushed)
+- Home KPI cards were 4 across on phones because a later `.hub-kpis` rule overrode the 2-across phone rule, so "$3,760.00" and "$1,000.00" spilled into the next card. Phones now show 2 × 2, money uses `clamp()` sizing, and narrow phones (≤380px) get a smaller size so totals like $495,177.70 fit. Pipeline amounts get 11px at ≤380px.
+- Calendar: the week grid made the whole page ~904px wide on phones. `.cal-layout` now uses `minmax(0, 1fr)` so the week scrolls sideways inside its own box.
+- Techs > Manuals and parts sites: the table wrapper clipped the URL and Remove column. Wrappers can now scroll sideways, and this table fits the card with wrapping links and a one-line Remove button.
+- Cache-bust `styles.css?v=v14d`, `calendar.css?v=v14d`.
