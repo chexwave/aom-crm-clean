@@ -1002,7 +1002,7 @@ renderParts = function() {
           <th onclick="sortTable('partTable', 4)" style="cursor:pointer">Qty on hand</th>
           <th onclick="sortTable('partTable', 5)" style="cursor:pointer">Reorder at</th>
           <th onclick="sortTable('partTable', 6)" style="cursor:pointer">Inventory</th>
-          <th onclick="sortTable('partTable', 7)" style="cursor:pointer">Price</th>
+          <th onclick="sortTable('partTable', 7)" style="cursor:pointer">Customer cost</th>
         </tr>
       </thead>
       <tbody>
@@ -1083,7 +1083,7 @@ renderPart = function(id) {
           <p class="muted-copy">Current status: ${esc(inventoryLabel(st))}. If you leave this on Auto, status comes from quantity and the reorder point.</p>
         </div>
         <div><label>Description</label><input name="description" value="${esc(p.description||"")}"></div>
-        <div><label>Default Price</label><input name="price" type="number" step="0.01" value="${p.price||0}">${needsPrice(p) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
+        <div><label>Customer cost</label><input name="price" type="number" step="0.01" value="${p.price||0}">${needsPrice(p) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
       </div>
       <br>
       <button class="primary-btn" type="submit">Save part</button>
@@ -1126,7 +1126,7 @@ renderNewPart = function() {
           </select>
         </div>
         <div><label>Description</label><input name="description" placeholder="Marine 4T Motor Oil SAE 10W-40"></div>
-        <div><label>Default Price</label><input name="price" type="number" step="0.01" value="0"></div>
+        <div><label>Customer cost</label><input name="price" type="number" step="0.01" value="0"></div>
       </div>
       <br>
       <button class="primary-btn" type="submit">Add part</button>
@@ -1192,7 +1192,7 @@ function startAddUnlistedToCatalog(gi) {
     <label>Brand <input name="brand" placeholder="Optional"></label>
     <label>Part number / SKU <input name="sku" value="${esc(g.sku)}" placeholder="Leave blank if you do not have it yet"></label>
     <label>Description <input name="description" value="${esc(g.desc)}"></label>
-    <label>Price <input name="price" type="number" step="0.01" value="0"></label>
+    <label>Customer cost <input name="price" type="number" step="0.01" value="0"></label>
     <div class="form-actions">
       <button type="submit" class="primary-btn">Add to catalog and attach</button>
       <button type="button" class="ghost-btn" onclick="document.getElementById('unlisted-action').innerHTML=''">Cancel</button>

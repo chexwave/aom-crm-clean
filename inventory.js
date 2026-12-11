@@ -480,7 +480,7 @@ setPartOrderStatus = function(id, index, status) {
 
 /* ---------- list page ---------- */
 function sampleBanner() {
-  return `<div class="inv-sample" data-testid="sample-banner"><div><strong>Sample stock and prices.</strong> Counts, costs, and prices on the seeded catalog are placeholders — not the shop’s real numbers yet. Swap them out whenever you have the real list.</div></div>`;
+  return `<div class="inv-sample" data-testid="sample-banner"><div><strong>Sample stock and prices.</strong> Counts, purchase prices, and customer costs on the seeded catalog are placeholders — not the shop’s real numbers yet. Swap them out whenever you have the real list.</div></div>`;
 }
 function setInvListTab(k) { invListTab = k; show("parts"); setTimeout(filterInvList, 0); }
 function setInvListFilter(f) {
@@ -633,7 +633,7 @@ function invCatalogTable() {
           <tr>
             <th>Part #</th><th>Description</th><th>Brand</th><th>Category</th>
             <th>On hand</th><th>On order</th><th>Reorder</th>
-            <th>Cost</th><th>Price</th><th></th>
+            <th>Purchase price</th><th>Customer cost</th><th></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -772,8 +772,8 @@ renderPart = function(id) {
           <div><dt>Vendor</dt><dd>${p.vendorId ? `<a href="#" onclick="show('vendor','${p.vendorId}');return false">${esc(vendorName(p.vendorId) || partSupplier(p))}</a>` : esc(partSupplier(p) || "—")}</dd></div>
           <div><dt>Source</dt><dd>${esc(sourceLabel(p.source || "new"))}</dd></div>
           <div><dt>Supplier #</dt><dd class="inv-mono">${esc(p.supplierSku || p.sku || "—")}</dd></div>
-          <div><dt>Cost</dt><dd>${invNum(p.cost) ? money(p.cost) : "—"}${p.sampleData && invNum(p.cost) ? " <span class='meta'>sample</span>" : ""}</dd></div>
-          <div><dt>Price</dt><dd>${invNum(p.price) ? money(p.price) : "—"}${!invNum(p.price) ? " <span class='price-needed'>price needed</span>" : (p.sampleData ? " <span class='meta'>sample</span>" : "")}</dd></div>
+          <div><dt>Purchase price</dt><dd>${invNum(p.cost) ? money(p.cost) : "—"}${p.sampleData && invNum(p.cost) ? " <span class='meta'>sample</span>" : ""}</dd></div>
+          <div><dt>Customer cost</dt><dd>${invNum(p.price) ? money(p.price) : "—"}${!invNum(p.price) ? " <span class='price-needed'>price needed</span>" : (p.sampleData ? " <span class='meta'>sample</span>" : "")}</dd></div>
           <div><dt>Margin</dt><dd>${margin}</dd></div>
           <div><dt>Location</dt><dd>${p.bin ? esc(p.bin) : `<span class="meta">Not set</span>`}</dd></div>
           ${invUrl("Parts site", p.partsUrl)}
@@ -839,8 +839,8 @@ renderPart = function(id) {
           <div><label>Vendor</label><select name="vendorId"><option value="">No vendor</option>${(typeof activeVendors==="function"?activeVendors():[]).map(v=>`<option value="${v.id}"${p.vendorId===v.id?" selected":""}>${esc(v.name)}</option>`).join("")}</select></div>
           <div><label>Source</label><select name="source">${(typeof PART_SOURCES!=="undefined"?PART_SOURCES:[["new","New (from a vendor)"]]).map(([val,lab])=>`<option value="${esc(val)}"${(p.source||"new")===val?" selected":""}>${esc(lab)}</option>`).join("")}</select></div>
           <div><label>Supplier part #</label><input name="supplierSku" value="${esc(p.supplierSku||"")}"></div>
-          <div><label>Cost ${p.sampleData ? "(sample)" : ""}</label><input name="cost" type="number" step="0.01" value="${invNum(p.cost)}"></div>
-          <div><label>Price ${p.sampleData ? "(sample)" : ""}</label><input name="price" type="number" step="0.01" value="${invNum(p.price)}">${!invNum(p.price) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
+          <div><label>Purchase price ${p.sampleData ? "(sample)" : ""}</label><input name="cost" type="number" step="0.01" value="${invNum(p.cost)}"></div>
+          <div><label>Customer cost ${p.sampleData ? "(sample)" : ""}</label><input name="price" type="number" step="0.01" value="${invNum(p.price)}">${!invNum(p.price) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
           <div><label>Qty on hand</label><input name="qtyOnHand" type="number" step="1" value="${invNum(p.qtyOnHand)}"><span class="meta">Prefer Receive or Adjust so the history stays complete.</span></div>
           <div><label>Reorder point</label><input name="reorderPoint" type="number" min="0" step="1" value="${p.reorderPoint === "" || p.reorderPoint == null ? "" : p.reorderPoint}" placeholder="Leave blank if not tracked"></div>
           <div><label>Alternate part numbers</label><input name="alts" value="${esc(altText)}" placeholder="Comma-separated"></div>
@@ -873,7 +873,7 @@ renderNewPart = function() {
       <div>
         <p class="crumb"><a href="#" onclick="show('parts');return false">Back to Parts</a></p>
         <h2>New part</h2>
-        <p class="hub-lead">Add a catalog item. Leave cost, price, and quantity at zero if you do not have the real numbers yet.</p>
+        <p class="hub-lead">Add a catalog item. Leave purchase price, customer cost, and quantity at zero if you do not have the real numbers yet.</p>
       </div>
     </div>
     <section class="section">
@@ -890,8 +890,8 @@ renderNewPart = function() {
           <div><label>Vendor</label><select name="vendorId"><option value="">Choose a vendor</option>${(typeof activeVendors==="function"?activeVendors():[]).map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join("")}</select></div>
           <div><label>Source</label><select name="source">${(typeof PART_SOURCES!=="undefined"?PART_SOURCES:[["new","New (from a vendor)"]]).map(([val,lab])=>`<option value="${esc(val)}"${val==="new"?" selected":""}>${esc(lab)}</option>`).join("")}</select></div>
           <div><label>Supplier part #</label><input name="supplierSku"></div>
-          <div><label>Cost</label><input name="cost" type="number" step="0.01" value="0"></div>
-          <div><label>Price</label><input name="price" type="number" step="0.01" value="0"></div>
+          <div><label>Purchase price</label><input name="cost" type="number" step="0.01" value="0"></div>
+          <div><label>Customer cost</label><input name="price" type="number" step="0.01" value="0"></div>
           <div><label>Qty on hand</label><input name="qtyOnHand" type="number" value="0"></div>
           <div><label>Reorder point</label><input name="reorderPoint" type="number" placeholder="Leave blank if not tracked"></div>
           <div><label>Alternate part numbers</label><input name="alts" placeholder="Comma-separated"></div>
@@ -1122,12 +1122,12 @@ function suggestedSellPrice(cost, ctx) {
 function marginInfo(cost, price, source) {
   const c = invNum(cost), p = invNum(price);
   if (c <= 0 && p <= 0) return { has: false, warn: false, text: "" };
-  if (c <= 0) return { has: source !== "used", warn: false, text: "No cost entered", amount: p, pct: null };
+  if (c <= 0) return { has: source !== "used", warn: false, text: "No purchase price entered", amount: p, pct: null };
   const amount = Math.round((p - c) * 100) / 100;
   const pct = p > 0 ? Math.round((amount / p) * 1000) / 10 : 0;
   const warn = p <= c;
   const text = warn
-    ? (p < c ? "Priced below cost" : "Priced at cost — no margin")
+    ? (p < c ? "Customer cost is below the purchase price" : "Customer cost equals the purchase price, no margin")
     : "Margin " + money(amount) + " (" + pct + "%)";
   return { has: true, warn, text, amount, pct };
 }
@@ -1382,7 +1382,7 @@ function partExtraEditor(jid, i, l) {
     ? `<label class="part-donor">Donor motor / note <input value="${esc(l.donorNote || "")}" placeholder="Optional — e.g. 1958 Evinrude on the yard" onchange="updatePartMeta('${jid}',${i},'donorNote',this.value)"></label>`
     : "";
   const hints = [];
-  if (sug && l.priceSuggested) hints.push(`<span class="meta">Suggested price ${money(sug)} at ${pct}% markup</span>`);
+  if (sug && l.priceSuggested) hints.push(`<span class="meta">Suggested customer cost ${money(sug)} at ${pct}% markup</span>`);
   else if (sug) hints.push(`<span class="meta">Suggested ${money(sug)} at ${pct}%</span>`);
   if (margin.has) hints.push(margin.warn ? `<span class="part-warn">${esc(margin.text)}</span>` : `<span>${esc(margin.text)}</span>`);
   if (!chk.ok) hints.push(`<span class="part-need">Needs ${esc(chk.missing.join(" and "))} before this can be ordered</span>`);
@@ -1404,7 +1404,7 @@ function partExtraStatic(l) {
   if (linePartNumber(l)) bits.push(`<span class="inv-mono">${esc(linePartNumber(l))}</span>`);
   if (l.donorNote) bits.push(`<span class="meta">${esc(l.donorNote)}</span>`);
   const margin = marginInfo(l.cost, l.price, partSource(l));
-  if (invNum(l.cost)) bits.push(`<span class="meta">Cost ${money(l.cost)}</span>`);
+  if (invNum(l.cost)) bits.push(`<span class="meta">Purchase price ${money(l.cost)}</span>`);
   if (margin.has) bits.push(margin.warn ? `<span class="part-warn">${esc(margin.text)}</span>` : `<span class="meta">${esc(margin.text)}</span>`);
   if (!bits.length) return "";
   return `<div class="part-margin-row" data-testid="part-source">${bits.join(" ")}</div>`;
@@ -1433,7 +1433,7 @@ if (_addEstPartR2) {
       <label>Source ${sourceSelectHtml(generic ? "used" : "")}</label>
       <label>Vendor ${vendorSelectHtml("", "partVendorId")}</label>
       <label>Part # <input name="partSku" class="inv-mono" placeholder="${generic ? "Optional" : "Required if new"}"></label>
-      <label>Cost <input name="partCost" type="number" step="0.01" min="0" placeholder="0.00" oninput="estSuggestPrice(this)"></label>
+      <label>Purchase price <input name="partCost" type="number" step="0.01" min="0" placeholder="0.00" oninput="estSuggestPrice(this)"></label>
       <label class="part-donor">Donor motor / note <input name="partDonor" placeholder="Optional — for used / salvaged parts"></label>
       <div class="part-margin-row est-margin"></div>`;
     const wrap = document.createElement("div");
@@ -1461,7 +1461,7 @@ function estSuggestPrice(input) {
     const sug = suggestedSellPrice(cost, { vendorId });
     priceInput.value = sug.toFixed(2);
     priceInput.dataset.suggested = "1";
-    if (box) box.innerHTML = `<span class="meta">Suggested price ${money(sug)} at ${shopMarkupPct()}% markup</span>`;
+    if (box) box.innerHTML = `<span class="meta">Suggested customer cost ${money(sug)} at ${shopMarkupPct()}% markup</span>`;
   } else if (box && cost > 0) {
     const margin = marginInfo(cost, priceInput && priceInput.value);
     box.innerHTML = margin.warn ? `<span class="part-warn">${esc(margin.text)}</span>` : `<span>${esc(margin.text)}</span>`;
@@ -1521,7 +1521,7 @@ function renderVendorsTab() {
   const markupCard = `
     <section class="inv-markup" data-testid="markup-settings">
       <h3>Suggested markup</h3>
-      <p class="muted-copy">The shop standard is <strong>${esc(String((typeof shopMarkupPct === "function" ? shopMarkupPct() : settings.defaultMarkupPct) || DEFAULT_MARKUP_PCT))}%</strong>. Entering a cost suggests a price at this percent. You can always change the price. Change the standard on the <a href="#" onclick="setCoTab('pricing');return false">Company page</a>. A vendor or a category can still use a different percent here.</p>
+      <p class="muted-copy">The shop standard is <strong>${esc(String((typeof shopMarkupPct === "function" ? shopMarkupPct() : settings.defaultMarkupPct) || DEFAULT_MARKUP_PCT))}%</strong>. Entering a purchase price suggests a customer cost at this percent. You can always change the customer cost. Change the standard on the <a href="#" onclick="setCoTab('pricing');return false">Company page</a>. A vendor or a category can still use a different percent here.</p>
       <form class="inv-markup-row" onsubmit="saveCategoryMarkup(event)" style="margin-top:0.45rem">
         <label>Category override
           <select name="category" style="width:11rem">${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>
@@ -1602,7 +1602,7 @@ function renderVendor(id) {
     </div>
     <section class="section" data-testid="vendor-parts">
       <h2>Parts in the catalog</h2>
-      ${catalog.length ? `<table class="list-table"><thead><tr><th>Part #</th><th>Description</th><th>On hand</th><th>Price</th></tr></thead><tbody>
+      ${catalog.length ? `<table class="list-table"><thead><tr><th>Part #</th><th>Description</th><th>On hand</th><th>Customer cost</th></tr></thead><tbody>
         ${catalog.map(p => `<tr class="click-row" onclick="show('part','${p.id}')">
           <td class="inv-mono">${esc(p.sku || "—")}</td>
           <td><strong>${esc(partFullName(p))}</strong></td>

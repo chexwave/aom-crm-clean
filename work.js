@@ -487,6 +487,7 @@ function renderJob(id) {
     if (locked) {
       return st && st !== "none" ? ` <span class="sub-badge${st === "needs-ordering" ? " flag" : ""}">${esc(st.replace(/-/g, " "))}</span>` : "";
     }
+    if (stage === "Estimate" || stage === "Quote") return "";
     return ` <label class="tiny-check">Order status
       <select onchange="setPartOrderStatus('${j.id}',${i},this.value)">${orderOpts.map(([v, lab]) => `<option value="${v}" ${st === v ? "selected" : ""}>${lab}</option>`).join("")}</select>
     </label>`;
@@ -511,7 +512,7 @@ function renderJob(id) {
         <div><dt>Received</dt><dd>${esc(fmtDate(j.received))}</dd></div>
         <div><dt>Punch ID</dt><dd><strong>${esc(punchLabel(j))}</strong></dd></div>
         ${(j.workGroups || []).length ? `<div><dt>Work</dt><dd>${esc((j.workGroups || []).join(", "))}</dd></div>` : ""}
-        ${j.note ? `<div><dt>Note</dt><dd>${esc(j.note)}</dd></div>` : ""}
+${j.note && !["Estimate", "Quote", "Sales Order"].includes(stage) ? `<div><dt>Note</dt><dd>${esc(j.note)}</dd></div>` : ""}
       </dl>
       ${typeof recordUnitEditor === "function" ? recordUnitEditor(j) : ""}
       ${attachCustomer}
@@ -906,10 +907,7 @@ function suppressNativeAutofill(input) {
   if (!input || input._autofillGuarded) return;
   input._autofillGuarded = true;
   input.setAttribute("autocomplete", "off");
-  input.addEventListener("focus", () => {
-    input.setAttribute("readonly", "readonly");
-    requestAnimationFrame(() => input.removeAttribute("readonly"));
-  });
+  // No readonly trick here: it swallowed the first typed letter when typing started right after focus.
 }
 function closeEstPickLists(except) {
   document.querySelectorAll(".est-line .pick-float").forEach(box => {
@@ -1142,12 +1140,8 @@ renderNew = function() {
         </div>
       </div>
       <div class="section">
-        <h2>Notes</h2>
-        <div class="checkbox-row" style="margin-bottom:0.7rem">
-          ${groups.map(g => `<label><input type="checkbox" name="workGroups" value="${esc(g)}"> ${esc(g)}</label>`).join("")}
-        </div>
-        <label>Note</label>
-        <textarea name="note" placeholder="Optional notes" rows="2" style="width:100%"></textarea>
+        <h2>Scope of work</h2>
+        <textarea name="note" class="scope-box" data-testid="scope-box" placeholder="Describe the work for this estimate" rows="9" style="width:100%" oninput="growScopeBox(this)"></textarea>
       </div>
       <div class="doc-actions" style="justify-content:flex-start;margin:0.4rem 0 1.2rem">
         <button class="btn" type="submit">Save estimate</button>

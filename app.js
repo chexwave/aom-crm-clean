@@ -1071,7 +1071,7 @@ function renderParts() {
           <th onclick="sortTable('partTable', 2)" style="cursor:pointer">Category <span class="th-icon"></span></th>
           <th onclick="sortTable('partTable', 3)" style="cursor:pointer">SKU <span class="th-icon"></span></th>
           <th onclick="sortTable('partTable', 4)" style="cursor:pointer">Size <span class="th-icon"></span></th>
-          <th onclick="sortTable('partTable', 5)" style="cursor:pointer">Price <span class="th-icon"></span></th>
+          <th onclick="sortTable('partTable', 5)" style="cursor:pointer">Customer cost <span class="th-icon"></span></th>
         </tr>
       </thead>
       <tbody>
@@ -1124,7 +1124,7 @@ function renderPart(id) {
         <div><label>UPC (optional)</label><input name="upc" value="${p.upc||""}" placeholder="barcode"></div>
         <div><label>Qty on Hand</label><input name="qtyOnHand" type="number" value="${p.qtyOnHand||0}"></div>
         <div><label>Description</label><input name="description" value="${p.description||""}"></div>
-        <div><label>Default Price</label><input name="price" type="number" step="0.01" value="${p.price||0}">${needsPrice(p) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
+        <div><label>Customer cost</label><input name="price" type="number" step="0.01" value="${p.price||0}">${needsPrice(p) ? '<span class="price-needed" style="margin-top:0.3rem;margin-left:0">price needed</span>' : ""}</div>
       </div>
       <br>
       <button class="btn" type="submit">Save Part</button>
@@ -1155,7 +1155,7 @@ function renderNewPart() {
         <div><label>UPC (optional)</label><input name="upc" placeholder="barcode"></div>
         <div><label>Qty on Hand</label><input name="qtyOnHand" type="number" value="0"></div>
         <div><label>Description</label><input name="description" placeholder="Marine 4T Motor Oil SAE 10W-40"></div>
-        <div><label>Default Price</label><input name="price" type="number" step="0.01" value="0"></div>
+        <div><label>Customer cost</label><input name="price" type="number" step="0.01" value="0"></div>
       </div>
       <br>
       <button class="btn" type="submit">Add Part</button>
@@ -1239,12 +1239,7 @@ function renderNew() {
         <button type="button" class="btn secondary" onclick="addQuotePart()" style="margin-top:0.4rem">+ Add Part</button>
       </div>
 
-      <div style="margin:0.8rem 0">
-        <label>Work Groups</label>
-        <div class="checkbox-row">
-          ${WORK_GROUPS.map(g => `<label><input type="checkbox" name="workGroups" value="${g}"> ${g}</label>`).join("")}
-        </div>
-      </div>
+
       <div style="margin:0.6rem 0">
         <label>Note</label>
         <textarea name="note" placeholder="Boat is in the driveway with a blue cover..." style="width:100%;min-height:60px"></textarea>

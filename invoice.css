@@ -351,3 +351,6 @@ body.pinv-editing .pinv-editable { background: #FFFBEA; box-shadow: 0 0 0 1.5pt 
 .pinv-kind-quote .pinv-trow.pinv-total .num { font-size: 10.5pt; }
 .pinv-kind-estimate .pinv-table.pinv-labor tfoot .num,
 .pinv-kind-quote .pinv-table.pinv-labor tfoot .num { white-space: nowrap; }
+/* Long scope of work prints in full, keeping line breaks (t127u) */
+.pinv-worknote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pinv-box.pinv-work { break-inside: auto; page-break-inside: auto; }

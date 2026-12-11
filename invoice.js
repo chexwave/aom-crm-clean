@@ -82,6 +82,8 @@ function invPartNumber(l) {
   return m ? m[1] : "";
 }
 function invPartFlag(l) {
+  // Customer printouts never show internal flags (not in catalog, generic). t129u.
+  return null;
   if (l.generic) return { cls: "generic", text: "Generic part — part # to follow" };
   if (typeof isUnlistedPart === "function" && isUnlistedPart(l)) return { cls: "new", text: "New part — not in catalog yet" };
   return null;
@@ -335,7 +337,7 @@ function renderPrintableInvoice(j, opts) {
       <tbody>${m.partRows.map((r, i) => `
         <tr>
           <td class="c pinv-idx">${i + 1}</td>
-          <td>${r.num ? `<span class="pinv-mono">${esc(r.num)}</span>` : `<span class="pinv-nopn">No part # yet</span>`}</td>
+          <td>${r.num ? `<span class="pinv-mono">${esc(r.num)}</span>` : ""}</td>
           <td>${esc(r.desc)}${r.flag ? `<span class="pinv-flag ${r.flag.cls}">${esc(r.flag.text)}</span>` : ""}</td>
           <td class="r num">${invNum(r.qty, r.qty % 1 ? 2 : 0)}</td>
           <td class="r num">${r.noPrice ? `<span class="pinv-soft">No charge</span>` : money0(r.unit)}</td>
@@ -528,7 +530,7 @@ function renderPrintableInvoice(j, opts) {
     <div class="pinv-sumgrid">
       <div class="pinv-sumleft">
         <section class="pinv-box pinv-work">
-          <h3>${kind === "invoice" ? "Work performed" : "Scope of work"} ${groups}</h3>
+          <h3>${kind === "invoice" ? "Work performed" : "Scope of work"} </h3>
           ${workNote}
           ${kind === "invoice" ? (workItems || merged ? `<ul class="pinv-worklog">${workItems}${merged}</ul>` : `<p class="pinv-soft">Work notes from the technician will appear here.</p>`) : (workNote ? "" : `<p class="pinv-soft">${kind === "quote" ? "Quoted work is listed in the labor, parts, and services above." : "Estimated work is listed in the labor, parts, and services above."}</p>`)}
         </section>

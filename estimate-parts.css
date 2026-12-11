@@ -37,3 +37,41 @@
 .ep-edit .part-margin-row:empty { display: none; }
 
 .ep-notes-hint { display: block; font-size: 0.8rem; color: #5b6472; margin-top: 4px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* One Add part button, search suggestions, one-time parts, column labels (t126u) */
+.ep-search-line { position: relative; overflow: visible; }
+.ep-doc-pick { z-index: 45; }
+.ep-col-labels { display: grid; grid-template-columns: 42px 1fr 86px 22px; gap: 0.4rem; margin: 0.1rem 0 0.15rem; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #4A5A72; }
+#quote-parts .ep-col-labels { grid-template-columns: 58px minmax(0, 1fr) 86px 28px; }
+.ep-col-labels span { white-space: nowrap; overflow: visible; padding-left: 0.1rem; }
+.ep-col-labels span:nth-child(3) { text-align: right; padding-right: 0.2rem; }
+.ep-save-inv { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.45rem; }
+.ep-save-inv .ep-btn { font-size: 0.78rem; padding: 0.3rem 0.6rem; }
+.ep-in-inv { margin-top: 0.35rem; font-size: 0.78rem; font-weight: 700; color: #1E7A46; }
+.ep-saved-nums span { white-space: normal; }
+.line .price-needed, .ep-saved-nums .price-needed { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+
+/* Scope of work (t127u) */
+textarea.scope-box { width: 100%; box-sizing: border-box; min-height: 13.5rem; font: inherit; font-size: 0.95rem; line-height: 1.4; padding: 0.6rem 0.7rem; border: 1px solid #B9C3D2; border-radius: 10px; resize: none; overflow: hidden; }
+.scope-section { margin-top: 0.8rem; }
+.scope-read { white-space: pre-wrap; }
+
+/* Shorter parts section on the phone (t128u) */
+.part-line-wrap { margin: 0 0 0.4rem; padding: 0 0 0.3rem; }
+.part-line-wrap .part-flag { margin: 0.15rem 0 0; }
+.ep-saved { padding: 0.4rem 0.6rem; }
+.ep-saved-nums { margin-top: 0.15rem; }
+.ep-save-inv { margin-top: 0.25rem; flex-wrap: nowrap; }
+.ep-edit { padding: 0.4rem 0.45rem 0.4rem; }
+.ep-edit .part-extra { margin-top: 0.25rem; }
+.ep-edit-actions { margin-top: 0.3rem; }
+.ep-col-labels { margin: 0 0 0.1rem; }
+.line.parts, .ep-col-labels { grid-template-columns: 42px 1fr 118px 22px; }
+#quote-parts .line.parts, #quote-parts .ep-col-labels { grid-template-columns: 48px minmax(0, 1fr) 118px 26px; }
+.line .price-needed { white-space: nowrap; }
+
+/* Phone header: search gets its own full-width row so the placeholder shows in full (t129u) */
+@media (max-width: 700px) {
+  header { flex-wrap: wrap; row-gap: 0.45rem; padding-top: 0.5rem; padding-bottom: 0.55rem; }
+  header .header-search { flex: 1 0 100%; max-width: none; order: 3; }
+}

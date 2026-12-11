@@ -1750,12 +1750,7 @@ function renderNew() {
         <div id="quote-parts"></div>
         <button type="button" class="btn secondary" onclick="addQuotePart()" style="margin-top:0.4rem">+ Add Part</button>
       </div>
-      <div style="margin:0.8rem 0">
-        <label>Work Groups</label>
-        <div class="checkbox-row">
-          ${WORK_GROUPS.map(g => `<label><input type="checkbox" name="workGroups" value="${g}"> ${g}</label>`).join("")}
-        </div>
-      </div>
+
       <div style="margin:0.6rem 0">
         <label>Note</label>
         <textarea name="note" placeholder="Optional notes" style="width:100%;min-height:60px"></textarea>

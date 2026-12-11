@@ -76,7 +76,7 @@
         <input id="pm-${esc(j.id)}" class="pm-input" data-testid="parts-markup" type="number" min="0" step="1" inputmode="decimal" value="${esc(String(pct))}" ${editable ? `onchange="epSetMarkup('${j.id}', this.value)"` : "disabled"}>
         ${custom && editable && Math.abs(pct - shopPct()) > 0.001 ? `<button type="button" class="linkish" data-testid="parts-markup-reset" onclick="epSetMarkup('${j.id}','')">Use shop markup (${esc(String(shopPct()))}%)</button>` : ""}
       </div>
-      <p class="pm-hint">Parts priced from cost use this markup. A price you type in yourself stays as you typed it.${custom ? "" : " Starts at the shop markup from Company settings."}</p>
+      <p class="pm-hint">Parts priced from the purchase price use this markup. A customer cost you type in yourself stays as you typed it.${custom ? "" : " Starts at the shop markup from Company settings."}</p>
     </div>`;
   }
   window.epSetMarkup = function (jid, val) {
@@ -93,7 +93,7 @@
     show("job", jid);
     const pct = jobPct(j);
     const bits = [];
-    if (r.changed) bits.push(r.changed + " part" + (r.changed === 1 ? "" : "s") + " repriced from cost");
+    if (r.changed) bits.push(r.changed + " part" + (r.changed === 1 ? "" : "s") + " repriced from purchase price");
     if (r.kept) bits.push(r.kept + " typed price" + (r.kept === 1 ? "" : "s") + " kept");
     say("Parts markup " + pct + "%." + (bits.length ? " " + bits.join(", ") + "." : ""));
   };
@@ -132,7 +132,7 @@
       else if (priceInput && num(priceInput.value) > 0) kept++;
     });
     const bits = [];
-    if (changed) bits.push(changed + " part" + (changed === 1 ? "" : "s") + " repriced from cost");
+    if (changed) bits.push(changed + " part" + (changed === 1 ? "" : "s") + " repriced from purchase price");
     if (kept) bits.push(kept + " typed price" + (kept === 1 ? "" : "s") + " kept");
     say("Parts markup " + estFormPct() + "%." + (bits.length ? " " + bits.join(", ") + "." : ""));
   };
@@ -230,7 +230,7 @@
     const html = _lineParts(jid, i, l);
     const j = findJob(jid);
     if (!j) return html;
-    const miscHtml = isMisc(l) && !locked(j) ? miscHintHtml(miscSuggestDoc(j), `epUseMiscDoc('${jid}',${i})`) : "";
+    const miscHtml = isMisc(l) && !locked(j) ? miscHintHtml(miscSuggestDoc(j), `epUseMiscDoc('${jid}',${i})`, undefined, l.price) : "";
     if (locked(j)) {
       return compactHtml(l, "", {});
     }
@@ -288,7 +288,7 @@
         const vend = extra.querySelector("[name=vendorId]");
         const sku = extra.querySelector(".inv-mono");
         const labels = [...extra.querySelectorAll("label")];
-        const costLab = labels.find(x => /^cost/i.test(x.textContent.trim()));
+        const costLab = labels.find(x => /^(purchase price|cost)\b/i.test(x.textContent.trim()));
         const cost = costLab && costLab.querySelector("input");
         const noteLab = extra.querySelector("label.part-donor");
         const note = noteLab && noteLab.querySelector("input");
@@ -496,7 +496,7 @@
     const saved = block.querySelector(".ep-est-saved");
     const l = { qty: d.qty, desc: d.desc, price: d.price, sku: d.sku, donorNote: d.donorNote,
       vendorUnknown: d.vendorId === UNKNOWN, vendorId: d.vendorId === UNKNOWN ? "" : d.vendorId, vendorHint: d.vendorHint };
-    const miscHtml = block.dataset.misc === "1" || /^miscellaneous$/i.test(String(d.desc || "").trim()) ? miscHintHtml(estMiscSuggest(), "epUseMiscEst(this)") : "";
+    const miscHtml = block.dataset.misc === "1" || /^miscellaneous$/i.test(String(d.desc || "").trim()) ? miscHintHtml(estMiscSuggest(), "epUseMiscEst(this)", undefined, d.price) : "";
     saved.innerHTML = compactHtml(l, `<button type="button" class="btn secondary ep-btn" data-testid="part-edit-btn" onclick="epEstEdit(this)">Edit</button>
       <button type="button" class="btn secondary ep-btn ep-x" title="Remove" aria-label="Remove" onclick="this.closest('.part-block').remove()">×</button>`, { miscHtml });
     block.dataset.editing = "0";
@@ -509,10 +509,12 @@
   const _addEstPart = typeof addEstPart === "function" ? addEstPart : null;
   if (_addEstPart) {
     window.addEstPart = function (generic) {
-      _addEstPart.apply(this, arguments);
+      const rr = _addEstPart.apply(this, arguments);
+      setTimeout(() => { try { if (typeof window.epAfterAddPart === "function") window.epAfterAddPart(); } catch (e) { console.error(e); } }, 0);
       const div = document.getElementById("quote-parts");
       const block = div && div.lastElementChild;
       enhanceEstBlock(block, generic);
+      return rr;
     };
   }
   const _renderNew = typeof renderNew === "function" ? renderNew : null;
@@ -526,7 +528,7 @@
         const box = `<div class="pm-box" data-testid="parts-markup-box">
           <label class="pm-label" for="pm-new">Parts markup %</label>
           <div class="pm-row"><input id="pm-new" class="pm-input" data-testid="parts-markup" name="partsMarkupPct" type="number" min="0" step="1" inputmode="decimal" value="${esc(String(pct))}" onchange="epEstMarkup()"></div>
-          <p class="pm-hint">Parts priced from cost use this markup. A price you type in yourself stays as you typed it. Starts at the shop markup from Company settings.</p>
+          <p class="pm-hint">Parts priced from the purchase price use this markup. A customer cost you type in yourself stays as you typed it. Starts at the shop markup from Company settings.</p>
         </div>`;
         html = html.slice(0, k + marker.length) + box + html.slice(k + marker.length);
       }
@@ -637,7 +639,9 @@
     return r2(parts + labor + services);
   }
   function estMiscSuggest() { return miscFromSubtotal(estBillBaseNoMisc(), null); }
-  function miscHintHtml(sug, acceptCall, dataScope) {
+  function miscMatches(price, sug) { return num(price) > 0 && Math.abs(num(price) - num(sug)) < 0.005; }
+  function miscHintHtml(sug, acceptCall, dataScope, price) {
+    if (price !== undefined && miscMatches(price, sug)) return "";
     return `<div class="ep-misc" data-testid="misc-hint">
       <span>Suggested: <strong>${fmtMoney(sug)}</strong> (5% of the bill)</span>
       ${sug > 0 ? `<button type="button" class="btn secondary ep-btn" data-testid="misc-accept" onclick="${acceptCall}">Use suggested</button>` : ""}
@@ -690,7 +694,8 @@
     const old = block.querySelector("[data-testid=misc-hint]");
     if (old) old.remove();
     const sug = estMiscSuggest();
-    const html = miscHintHtml(sug, "epUseMiscEst(this)");
+    const priceEl = block.querySelector("[name=partPrice]");
+    const html = miscHintHtml(sug, "epUseMiscEst(this)", undefined, priceEl ? priceEl.value : undefined);
     const extra = block.querySelector(".part-extra");
     if (extra) extra.insertAdjacentHTML("afterend", html); else block.insertAdjacentHTML("beforeend", html);
   }
@@ -709,6 +714,8 @@
       if (btn) btn.style.display = estMiscSuggest() > 0 ? "" : "none";
     });
   }, true);
+
+  window.epCommitDocInputs = commitDocInputs;
 
   /* ---------------- after every render ---------------- */
   function afterRender() {
@@ -783,4 +790,535 @@
     }
     return r;
   };
+})();
+
+/* One "Add part" button, search-as-you-type, one-time parts, save to inventory, price wording (Dec 10, 2026, t126u) */
+(function () {
+  "use strict";
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+  const fmtMoney = n => (typeof money === "function" ? money(n) : "$" + (Math.round(n * 100) / 100).toFixed(2));
+  const findJob = id => jobs.find(x => x.id === id);
+  const locked = j => typeof linesLocked === "function" && linesLocked(j);
+  const SAVE_LABEL = "Save to my parts inventory";
+  function say(msg) { if (typeof toast === "function") toast(msg); }
+  function partLabel(p) { return [p.brand, p.productName].filter(Boolean).join(" ") || p.description || p.sku || "Part"; }
+  function isMiscLine(l) { return !!(l && l.misc) || /^miscellaneous$/i.test(String((l && l.desc) || "").trim()); }
+  function inInventory(l) {
+    if (!l) return false;
+    if (l.catalogId && parts.some(p => p.id === l.catalogId)) return true;
+    return typeof findCatalogMatch === "function" ? !!findCatalogMatch(l) : false;
+  }
+  function isOneTime(l) { return !!(l && String(l.desc || "").trim()) && !isMiscLine(l) && !inInventory(l); }
+  function exactInventoryMatch(text) {
+    const t = String(text || "").trim();
+    if (!t) return null;
+    return typeof findCatalogMatch === "function" ? findCatalogMatch({ desc: t }) : null;
+  }
+  function searchInventory(q) {
+    q = String(q || "").toLowerCase().trim();
+    if (!q) return [];
+    return (parts || []).filter(p =>
+      ((p.brand || "") + " " + (p.productName || "") + " " + (p.sku || "") + " " + (p.description || "") + " " + ((p.alts || []).join(" "))).toLowerCase().includes(q)
+    ).slice(0, 8);
+  }
+  function suggestionsHtml(list, pickCall) {
+    return list.map(p => {
+      const price = num(p.price);
+      return `<button type="button" class="pick-item" data-testid="part-suggestion" onmousedown="event.preventDefault()" onclick="${pickCall(p)}"><strong>${esc(partLabel(p))}</strong> <span class="meta">${esc(p.sku || "")}${p.sku ? " · " : ""}${fmtMoney(price)}${typeof needsPrice === "function" && needsPrice(p) ? " · customer cost needed" : ""}</span></button>`;
+    }).join("");
+  }
+
+  /* ---------- Buttons: one "Add part" ---------- */
+  function mergeButtons(root) {
+    (root || document).querySelectorAll("button").forEach(b => {
+      const t = b.textContent.trim();
+      const oc = b.getAttribute("onclick") || "";
+      if (t === "Add part from my list" || t === "+ Part" || t === "+ Blank Part") {
+        b.textContent = "Add part";
+        b.dataset.testid = "add-part";
+        b.classList.add("ep-add-btn");
+        if (/addEstPart\(/.test(oc)) b.setAttribute("onclick", "addEstPart(false)");
+      } else if (t === "Add a part not on my list" || t === "+ Generic part" || b.dataset.testid === "add-part-other") {
+        b.remove();
+      }
+    });
+  }
+  function ensureMiscButtons() {
+    document.querySelectorAll("[data-testid=add-part]").forEach(b => {
+      const parent = b.parentElement;
+      if (!parent || parent.querySelector("[data-testid=add-misc]")) return;
+      const est = !!b.closest("#newEstimateForm");
+      const m = (b.getAttribute("onclick") || "").match(/'([^']+)'/);
+      const jid = est ? "" : (m ? m[1] : "");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn secondary ep-add-btn";
+      btn.dataset.testid = "add-misc";
+      btn.textContent = "Add miscellaneous";
+      btn.setAttribute("onclick", `epAddMisc('${jid}')`);
+      b.after(btn);
+    });
+  }
+
+  /* ---------- Document part lines: search as you type ---------- */
+  function docDescInput(wrap) {
+    const line = wrap.querySelector(".ep-edit .line.parts");
+    if (!line) return null;
+    return [...line.querySelectorAll(":scope > input")][1] || null;
+  }
+  function docJid(wrap) {
+    const oc = [...wrap.querySelectorAll("[onclick],[onchange]")].map(x => (x.getAttribute("onclick") || "") + (x.getAttribute("onchange") || "")).join(" ");
+    const m = oc.match(/\('([^']+)'/);
+    return m ? m[1] : null;
+  }
+  function docIndex(wrap) {
+    return [...document.querySelectorAll("#parts-lines .part-line-wrap")].indexOf(wrap);
+  }
+  function enhanceDocSearch() {
+    document.querySelectorAll("#parts-lines .part-line-wrap").forEach(wrap => {
+      const inp = docDescInput(wrap);
+      if (!inp || inp.dataset.epSearch) return;
+      inp.dataset.epSearch = "1";
+      inp.setAttribute("placeholder", "Part name or number");
+      inp.setAttribute("autocomplete", "off");
+      const line = inp.closest(".line.parts");
+      line.classList.add("ep-search-line");
+      const box = document.createElement("div");
+      box.className = "pick-list pick-float ep-doc-pick";
+      box.dataset.testid = "part-suggestions";
+      box.hidden = true;
+      line.appendChild(box);
+      const jid = docJid(wrap);
+      const i = docIndex(wrap);
+      const refresh = () => {
+        const list = searchInventory(inp.value);
+        if (!list.length) { box.hidden = true; box.innerHTML = ""; return; }
+        box.innerHTML = suggestionsHtml(list, p => `epPickDocPart('${jid}',${i},'${p.id}')`);
+        box.hidden = false;
+      };
+      inp.addEventListener("input", refresh);
+      inp.addEventListener("focus", () => { if (inp.value.trim() && !wrap.dataset.picked) refresh(); });
+      inp.addEventListener("blur", () => { setTimeout(() => { box.hidden = true; }, 150); });
+    });
+  }
+  function applyPickToLine(l, p, j) {
+    l.desc = partLabel(p);
+    l.catalogId = p.id;
+    if (p.sku) { l.sku = p.sku; l.partNo = p.sku; }
+    if (p.vendorId && !l.vendorUnknown) l.vendorId = p.vendorId;
+    if (p.source && !l.source) l.source = p.source;
+    if (num(p.cost) > 0) l.cost = num(p.cost);
+    delete l.generic;
+    if (num(p.price) > 0) { l.price = num(p.price); delete l.priceSuggested; l.priceTyped = false; }
+    else if (num(p.cost) > 0 && typeof suggestedSellPrice === "function") {
+      const pct = j && j.partsMarkupPct != null && j.partsMarkupPct !== "" ? parseFloat(j.partsMarkupPct) : (typeof shopMarkupPct === "function" ? shopMarkupPct() : 25);
+      l.price = suggestedSellPrice(p.cost, p);
+      l.priceSuggested = true;
+    }
+  }
+  let pickedDoc = null;
+  // Tapping a suggestion blurs the name box; its change event would put the typed text back. Ignore that one change.
+  const _updLinePick = updateLine;
+  window.updateLine = function (jid, type, i, field, val) {
+    if (type === "parts" && field === "desc" && pickedDoc && Date.now() < pickedDoc.until) {
+      const j = findJob(jid);
+      const l = j && j.parts && j.parts[i];
+      if (l === pickedDoc.line && String(val || "").trim() !== String(l.desc || "").trim()) { pickedDoc = null; show("job", jid); return; }
+    }
+    return _updLinePick.apply(this, arguments);
+  };
+  window.epPickDocPart = function (jid, i, partId) {
+    const j = findJob(jid);
+    const l = j && j.parts && j.parts[i];
+    const p = parts.find(x => x.id === partId);
+    if (!l || !p) return;
+    if (typeof window.epCommitDocInputs === "function") window.epCommitDocInputs(jid);
+    applyPickToLine(l, p, j);
+    pickedDoc = { line: l, until: Date.now() + 1500 };
+    save();
+    show("job", jid);
+    const wrap = document.querySelectorAll("#parts-lines .part-line-wrap")[i];
+    const inp = wrap && docDescInput(wrap);
+    if (inp) { wrap.dataset.picked = "1"; inp.focus({ preventScroll: true }); }
+  };
+  // Typed text that exactly matches a saved part links to it. Text that matches nothing stays a one-time part on this document.
+  function linkExactDoc(jid) {
+    const j = findJob(jid);
+    if (!j || locked(j)) return;
+    (j.parts || []).forEach(l => {
+      if (!l || isMiscLine(l) || inInventory(l)) return;
+      const m = exactInventoryMatch(l.desc);
+      if (m) {
+        l.catalogId = m.id;
+        delete l.generic;
+        if (!l.sku && m.sku) { l.sku = m.sku; l.partNo = m.sku; }
+        if (!l.vendorId && m.vendorId && !l.vendorUnknown) l.vendorId = m.vendorId;
+        if ((l.cost == null || l.cost === "") && num(m.cost) > 0) l.cost = num(m.cost);
+      }
+    });
+  }
+  // If the name was changed away from the saved part it was linked to, the line is no longer that part.
+  function unlinkChangedDoc(jid) {
+    const j = findJob(jid);
+    if (!j || typeof findCatalogMatch !== "function") return;
+    (j.parts || []).forEach(l => {
+      if (!l || !l.catalogId) return;
+      const p = parts.find(x => x.id === l.catalogId);
+      if (!p) return;
+      const m = findCatalogMatch(Object.assign({}, l, { catalogId: "" }));
+      if (m && m.id === p.id) return;
+      if (String(l.desc || "").trim() === partLabel(p)) return;
+      delete l.catalogId;
+      delete l.savedToInventory;
+    });
+  }
+
+  /* ---------- New estimate form: picking fills part #, vendor, prices ---------- */
+  if (typeof pickEstPart === "function") {
+    const _pick = pickEstPart;
+    window.pickEstPart = function (inputId, partId) {
+      const r = _pick.apply(this, arguments);
+      const input = document.getElementById(inputId);
+      const p = parts.find(x => x.id === partId);
+      const block = input && (input.closest(".part-block") || input.parentElement);
+      if (block && p) {
+        const set = (sel, val) => { const el = block.querySelector(sel); if (el && val != null && val !== "") el.value = val; };
+        set("[name=partSku]", p.sku || "");
+        const vend = block.querySelector("[name=partVendorId]");
+        if (vend && p.vendorId && [...vend.options].some(o => o.value === p.vendorId)) vend.value = p.vendorId;
+        const src = block.querySelector("[name=source]");
+        if (src && p.source && !src.value) src.value = p.source;
+        if (num(p.cost) > 0) set("[name=partCost]", num(p.cost));
+        const price = block.querySelector("[name=partPrice]");
+        if (price) {
+          if (num(p.price) > 0) { price.value = num(p.price); price.dataset.typed = ""; }
+          else if (num(p.cost) > 0 && typeof suggestedSellPrice === "function") { price.value = suggestedSellPrice(p.cost, p); price.dataset.suggested = "1"; }
+        }
+        block.dataset.pickedLabel = partLabel(p);
+        delete block.dataset.savedToInventory;
+      }
+      updateEstOneTime(block);
+      return r;
+    };
+  }
+  function estBlockCatalogId(block) { const c = block.querySelector("[name=partCatalogId]"); return c ? c.value : ""; }
+  function estBlockDesc(block) { const d = block.querySelector("[name=partDesc]"); return d ? d.value : ""; }
+  function estIsOneTime(block) {
+    const desc = estBlockDesc(block).trim();
+    if (!desc || block.dataset.misc === "1" || /^miscellaneous$/i.test(desc)) return false;
+    const cid = estBlockCatalogId(block);
+    if (cid && parts.some(p => p.id === cid)) return false;
+    const sku = (block.querySelector("[name=partSku]") || {}).value || "";
+    if (typeof findCatalogMatch === "function" && findCatalogMatch({ desc, sku })) return false;
+    return true;
+  }
+  function saveRowHtml(call) {
+    return `<div class="ep-save-inv" data-testid="one-time-part">
+      <span class="sub-badge not-catalog">One-time part</span>
+      <button type="button" class="btn secondary ep-btn" data-testid="save-to-inventory" onmousedown="event.preventDefault()" onclick="${call}">${SAVE_LABEL}</button>
+    </div>`;
+  }
+  function updateEstOneTime(block) {
+    if (!block) return;
+    const one = estIsOneTime(block);
+    let row = block.querySelector(":scope > .ep-save-inv");
+    if (one && !row) {
+      row = document.createElement("div");
+      row.innerHTML = saveRowHtml("epSaveEstToInventory(this)");
+      row = row.firstElementChild;
+      const extra = block.querySelector(":scope > .part-extra");
+      if (extra) extra.after(row); else block.appendChild(row);
+    } else if (!one && row) row.remove();
+    // compact copy
+    const saved = block.querySelector(":scope > .ep-est-saved");
+    if (saved) {
+      let srow = saved.querySelector(".ep-save-inv");
+      if (one && !srow) saved.insertAdjacentHTML("beforeend", saveRowHtml("epSaveEstToInventory(this)"));
+      else if (!one && srow) srow.remove();
+      let tag = saved.querySelector(".ep-in-inv");
+      const linked = estBlockCatalogId(block) && block.dataset.savedToInventory === "1";
+      if (linked && !tag) saved.insertAdjacentHTML("beforeend", `<div class="ep-in-inv" data-testid="in-inventory">Saved in my parts inventory</div>`);
+    }
+  }
+  function syncEstCatalogLink(block) {
+    const cid = estBlockCatalogId(block);
+    if (!cid) return;
+    const p = parts.find(x => x.id === cid);
+    if (!p) return;
+    const desc = estBlockDesc(block).trim();
+    if (block.dataset.pickedLabel && desc === block.dataset.pickedLabel) return;
+    const m = typeof findCatalogMatch === "function" ? findCatalogMatch({ desc }) : null;
+    if (m === p) return;
+    const c = block.querySelector("[name=partCatalogId]");
+    if (c) c.value = "";
+    delete block.dataset.savedToInventory;
+  }
+  function newInventoryPart(info) {
+    const id = "p" + uid();
+    const vend = info.vendorId && info.vendorId !== "__unknown__" ? info.vendorId : "";
+    const item = {
+      id, brand: "", category: "Other", productName: String(info.desc || "").trim(), qtySize: "",
+      sku: String(info.sku || "").trim(), upc: "", description: String(info.desc || "").trim(),
+      price: num(info.price), qtyOnHand: 0, reorderPoint: "", inventoryStatus: "untracked",
+      cost: num(info.cost), bin: "", supplier: vend && typeof vendorName === "function" ? vendorName(vend) : "",
+      supplierSku: "", manualUrl: "", partsUrl: "", alts: [], supersedes: [], supersededBy: "",
+      stockLog: [], onOrderQty: 0, vendorId: vend, source: info.source || "new"
+    };
+    parts.push(item);
+    return item;
+  }
+  window.epSaveEstToInventory = function (btn) {
+    const block = btn.closest(".part-block");
+    if (!block) return;
+    const v = n => { const el = block.querySelector(`[name=${n}]`); return el ? el.value : ""; };
+    const desc = String(v("partDesc") || "").trim();
+    if (!desc) { say("Type a part name first."); return; }
+    const existing = typeof findCatalogMatch === "function" ? findCatalogMatch({ desc, sku: v("partSku") }) : null;
+    const item = existing || newInventoryPart({ desc, sku: v("partSku"), vendorId: v("partVendorId"), cost: v("partCost"), price: v("partPrice"), source: v("source") });
+    const c = block.querySelector("[name=partCatalogId]");
+    if (c) c.value = item.id;
+    const g = block.querySelector("[name=partGeneric]");
+    if (g) g.value = "0";
+    block.dataset.savedToInventory = "1";
+    block.dataset.pickedLabel = desc;
+    save();
+    updateEstOneTime(block);
+    say(existing ? "This part was already in my parts inventory. Linked to it." : "Saved to my parts inventory.");
+  };
+
+  /* ---------- Document lines: one-time note + save button ---------- */
+  window.epSaveDocToInventory = function (jid, i) {
+    const j = findJob(jid);
+    const l = j && j.parts && j.parts[i];
+    if (!l) return;
+    if (typeof window.epCommitDocInputs === "function") window.epCommitDocInputs(jid);
+    const desc = String(l.desc || "").trim();
+    if (!desc) { say("Type a part name first."); return; }
+    const existing = typeof findCatalogMatch === "function" ? findCatalogMatch(l) : null;
+    const item = existing || newInventoryPart({ desc, sku: l.sku || l.partNo, vendorId: l.vendorUnknown ? "" : l.vendorId, cost: l.cost, price: l.price, source: l.source });
+    l.catalogId = item.id;
+    l.savedToInventory = true;
+    delete l.generic;
+    if (!l.sku && item.sku) { l.sku = item.sku; l.partNo = item.sku; }
+    if (Array.isArray(j.history)) j.history.push({ at: new Date().toISOString(), event: "Part saved to inventory", detail: desc, by: "Shop" });
+    save();
+    show("job", jid);
+    say(existing ? "This part was already in my parts inventory. Linked to it." : "Saved to my parts inventory.");
+  };
+  function enhanceDocOneTime(jid) {
+    const j = findJob(jid);
+    if (!j || locked(j)) return;
+    document.querySelectorAll("#parts-lines .part-line-wrap").forEach((wrap, i) => {
+      const l = (j.parts || [])[i];
+      if (!l) return;
+      // Replace the old "Not in catalog / Add to catalog" strip with the one-time note and optional save button.
+      wrap.querySelectorAll(".part-unlisted").forEach(el => el.remove());
+      wrap.querySelectorAll(".ep-save-inv, .ep-in-inv").forEach(el => el.remove());
+      if (isMiscLine(l)) return;
+      const ed = wrap.querySelector(".ep-edit");
+      const saved = wrap.querySelector(".ep-saved");
+      if (isOneTime(l)) {
+        const html = saveRowHtml(`epSaveDocToInventory('${jid}',${i})`);
+        if (ed) {
+          const extra = ed.querySelector(".part-extra");
+          if (extra) extra.insertAdjacentHTML("beforebegin", html); else ed.insertAdjacentHTML("beforeend", html);
+        } else if (saved) saved.insertAdjacentHTML("beforeend", html);
+      } else if (l.savedToInventory && l.catalogId) {
+        const html = `<div class="ep-in-inv" data-testid="in-inventory">Saved in my parts inventory</div>`;
+        if (saved) saved.insertAdjacentHTML("beforeend", html);
+        else if (ed) ed.insertAdjacentHTML("beforeend", html);
+      }
+    });
+  }
+
+  /* ---------- Price wording on internal screens ---------- */
+  function setLabelText(label, text) {
+    const tn = [...label.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+    if (tn) tn.textContent = text + " ";
+  }
+  function wording(root) {
+    root = root || document;
+    root.querySelectorAll(".part-extra label").forEach(lab => {
+      if (/^cost\b/i.test(lab.textContent.trim()) && !/^purchase/i.test(lab.textContent.trim())) setLabelText(lab, "Purchase price");
+    });
+    root.querySelectorAll("label").forEach(lab => {
+      const t = lab.textContent.trim();
+      if (/^Cost\b/.test(t) && lab.querySelector("[name=cost]")) setLabelText(lab, t.replace(/^Cost/, "Purchase price"));
+      else if (/^(Price|Default Price)\b/.test(t) && lab.querySelector("[name=price]")) setLabelText(lab, t.replace(/^(Default Price|Price)/, "Customer cost"));
+    });
+    root.querySelectorAll("th").forEach(th => {
+      const t = th.textContent.trim();
+      if (t === "Cost") th.textContent = "Purchase price";
+      else if (t === "Price") th.textContent = "Customer cost";
+    });
+    root.querySelectorAll("dt").forEach(dt => {
+      const t = dt.textContent.trim();
+      if (t === "Cost") dt.textContent = "Purchase price";
+      else if (t === "Price") dt.textContent = "Customer cost";
+    });
+    root.querySelectorAll(".price-needed").forEach(el => { if (/^price needed$/i.test(el.textContent.trim())) el.textContent = "customer cost needed"; });
+    root.querySelectorAll(".part-margin-row span, .est-margin span").forEach(el => {
+      let t = el.textContent;
+      const n = t.replace(/^Cost \$/, "Purchase price $").replace(/^No cost entered$/, "No purchase price entered")
+        .replace(/^Priced below cost$/, "Customer cost is below the purchase price").replace(/^Priced at cost — no margin$/, "Customer cost equals the purchase price, no margin")
+        .replace(/^Suggested price /, "Suggested customer cost ").replace(/^Suggested (?!customer cost)/, "Suggested customer cost ");
+      if (n !== t) el.textContent = n;
+    });
+    // Column labels above the part line's boxes.
+    root.querySelectorAll(".ep-edit .line.parts, #quote-parts .part-block .line.parts").forEach(line => {
+      if (line.previousElementSibling && line.previousElementSibling.classList.contains("ep-col-labels")) return;
+      line.insertAdjacentHTML("beforebegin", `<div class="ep-col-labels" aria-hidden="true"><span>Qty</span><span>Part</span><span>Customer cost</span><span></span></div>`);
+    });
+  }
+
+  /* ---------- hooks ---------- */
+  function syncDocLinks(jid) {
+    const j = findJob(jid);
+    if (!j || locked(j)) return;
+    unlinkChangedDoc(jid);
+    linkExactDoc(jid);
+    let changed = false;
+    (j.parts || []).forEach(l => {
+      if (!l || isMiscLine(l) || !String(l.desc || "").trim()) return;
+      if (isOneTime(l)) { if (!l.generic) { l.generic = true; changed = true; } }
+      else if (l.generic && inInventory(l)) { delete l.generic; changed = true; }
+    });
+    if (changed) save();
+  }
+  const _show = show;
+  window.show = function (view, id) {
+    if (view === "job" && id) { try { syncDocLinks(id); } catch (e) { console.error(e); } }
+    const r = _show.apply(this, arguments);
+    try {
+      mergeButtons(document);
+      ensureMiscButtons();
+      enhanceDocSearch();
+      if (view === "job" && id) enhanceDocOneTime(id);
+      else {
+        const lines = document.getElementById("parts-lines");
+        if (lines) {
+          const oc = [...lines.querySelectorAll("[onclick]")].map(x => x.getAttribute("onclick") || "").join(" ");
+          const m = oc.match(/\('([^']+)'/);
+          if (m) enhanceDocOneTime(m[1]);
+        }
+      }
+      document.querySelectorAll("#quote-parts .part-block").forEach(b => updateEstOneTime(b));
+      wording(document);
+    } catch (e) { console.error(e); }
+    return r;
+  };
+  document.addEventListener("DOMContentLoaded", () => { try { mergeButtons(document); ensureMiscButtons(); wording(document); } catch (e) { /* ignore */ } });
+  // Adding a part on the New Estimate form does not re-draw the screen, so refresh labels and the one-time note here.
+  window.epAfterAddPart = function () {
+    mergeButtons(document);
+    ensureMiscButtons();
+    document.querySelectorAll("#quote-parts .part-block").forEach(b => updateEstOneTime(b));
+    wording(document);
+  };
+
+  // New estimate: live updates while typing a part name, part #, price.
+  document.addEventListener("input", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const block = t.closest("#quote-parts .part-block");
+    if (!block) return;
+    if (t.matches("[name=partPrice]") && (block.dataset.misc === "1" || /^miscellaneous$/i.test(estBlockDesc(block).trim()))) estMiscHint(block);
+    if (t.matches("[name=partDesc]")) syncEstCatalogLink(block);
+    if (t.matches("[name=partDesc],[name=partSku]")) updateEstOneTime(block);
+  }, true);
+  document.addEventListener("change", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const block = t.closest("#quote-parts .part-block");
+    if (block && t.matches("[name=partDesc],[name=partSku]")) { syncEstCatalogLink(block); updateEstOneTime(block); }
+  }, true);
+  // Keep the one-time note current on the folded new-estimate row.
+  document.addEventListener("click", e => {
+    const b = e.target && e.target.closest && e.target.closest("[data-testid=part-done]");
+    if (!b) return;
+    setTimeout(() => { document.querySelectorAll("#quote-parts .part-block").forEach(x => updateEstOneTime(x)); wording(document); }, 0);
+  }, true);
+
+  // Saving the new estimate: a typed part that is not in the inventory stays a one-time part (not in catalog flag).
+  const _cq = createQuote;
+  window.createQuote = function (e) {
+    const before = jobs[0] && jobs[0].id;
+    const flags = [];
+    try {
+      document.querySelectorAll("#quote-parts .part-block").forEach(b => {
+        if (!estBlockDesc(b).trim()) return;
+        flags.push({ oneTime: estIsOneTime(b), saved: b.dataset.savedToInventory === "1", cid: estBlockCatalogId(b) });
+      });
+    } catch (err) { /* ignore */ }
+    const r = _cq.apply(this, arguments);
+    const created = jobs[0];
+    if (created && created.id !== before) {
+      (created.parts || []).forEach((line, k) => {
+        const f = flags[k];
+        if (!f || isMiscLine(line)) return;
+        if (f.cid && !line.catalogId) line.catalogId = f.cid;
+        if (f.saved) line.savedToInventory = true;
+        if (f.oneTime) line.generic = true;
+      });
+      save();
+      // Unknown vendor / hint were copied onto the lines after the record was drawn, so draw it again (keeps the scroll spot).
+      try {
+        const y = window.scrollY;
+        if (document.getElementById("parts-lines") && document.querySelector(".work-record")) { show("job", created.id); window.scrollTo(0, y); }
+      } catch (err) { /* ignore */ }
+    }
+    return r;
+  };
+  window.epIsOneTimePart = isOneTime;
+})();
+
+/* Scope of work box (t127u, t128u): big box that grows as he types, no inner scrollbar.
+   Also adds the same box to saved estimates, quotes and sales orders so the scope can be written or changed there. */
+(function () {
+  "use strict";
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  window.growScopeBox = function (el) {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = (el.scrollHeight + 2) + "px";
+  };
+  function growAll() { document.querySelectorAll("textarea.scope-box").forEach(t => window.growScopeBox(t)); }
+  window.scopeSaveDoc = function (jid, el) {
+    const j = jobs.find(x => x.id === jid);
+    if (!j) return;
+    const v = el.value;
+    if (String(j.note || "") === v) return;
+    j.note = v;
+    save();
+    const hint = document.querySelector("[data-testid=scope-saved]");
+    if (hint) { hint.textContent = "Saved"; setTimeout(() => { if (hint.isConnected) hint.textContent = ""; }, 1500); }
+  };
+  function addDocScope() {
+    const lines = document.getElementById("lines-section");
+    if (!lines || document.querySelector("[data-testid=scope-section]")) return;
+    const oc = [...lines.querySelectorAll("[onclick]")].map(x => x.getAttribute("onclick") || "").join(" ");
+    const m = oc.match(/\('([^']+)'/);
+    if (!m) return;
+    const j = jobs.find(x => x.id === m[1]);
+    if (!j) return;
+    const stage = typeof docStage === "function" ? docStage(j) : j.stage;
+    if (!["Estimate", "Quote", "Sales Order"].includes(stage)) return;
+    const isLocked = typeof linesLocked === "function" && linesLocked(j);
+    const html = `<div class="section scope-section" data-testid="scope-section">
+      <h2>Scope of work</h2>
+      ${isLocked ? `<p class="scope-read" style="white-space:pre-wrap">${esc(j.note || "")}</p>` : `<textarea class="scope-box" data-testid="scope-box" rows="9" placeholder="Describe the work for this ${stage.toLowerCase()}" oninput="growScopeBox(this)" onchange="scopeSaveDoc('${j.id}',this)">${esc(j.note || "")}</textarea>
+      <span class="meta" data-testid="scope-saved"></span>`}
+    </div>`;
+    lines.insertAdjacentHTML("afterend", html);
+  }
+  const _show = show;
+  window.show = function () {
+    const r = _show.apply(this, arguments);
+    try { addDocScope(); growAll(); } catch (e) { console.error(e); }
+    return r;
+  };
+  window.addEventListener("resize", growAll);
+  document.addEventListener("DOMContentLoaded", () => { try { addDocScope(); growAll(); } catch (e) { /* ignore */ } });
+  setTimeout(() => { try { addDocScope(); growAll(); } catch (e) { /* ignore */ } }, 0);
 })();

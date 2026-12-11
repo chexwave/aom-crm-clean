@@ -111,3 +111,27 @@ Desktop baselines (1440×900) are saved under `/workspace/aom/screens/crm-baseli
 - `estimate-parts.js` + `estimate-parts.css` (loaded last): unknown vendor option and hint, Notes relabel, Parts markup % box, plain add-part button labels, Done / compact saved rows. Edit mode is kept in memory only (a WeakSet of line objects), so saved records always load compact.
 - `inventory.js`: a typed price sets `priceTyped`; the Needs ordering table shows "Where to look" for unknown-vendor lines.
 - Dec 10, 2026 (t124u): Miscellaneous suggestion changed to 5% of the whole bill before tax (labor + services + parts + supplies/environmental fees, minus Miscellaneous lines). See DATA-MODEL.md. Header version v13.
+
+## Add part, one-time parts, price wording (Dec 10, 2026, t126u)
+- Second IIFE at the end of `estimate-parts.js`: merges the part buttons into "Add part" (removes the other button), adds search suggestions to document part name boxes, the one-time note with "Save to my parts inventory", and label rewording after each render. `index.html` wraps `show` after this file loads, and calls through to it, so the link sync (`syncDocLinks`) in this wrapper still runs on every job render.
+- `inventory.js`, `hub.js`, `app.js`, `company.js`: label text changed to Purchase price / Customer cost.
+- Header version v14; changed files cache-busted with `?v=v14`.
+
+## Scope of work and shorter parts (Dec 10, 2026, t127u, t128u)
+- `work.js`: removed the work group checkboxes, renamed the Notes section to Scope of work, textarea `rows=9` with class `scope-box`.
+- `pipeline.js`, `app.js`: removed the unused work group checkbox blocks from old new-estimate forms.
+- `invoice.js`: removed `${groups}` bubbles from the printed scope heading. `invoice.css`: `.pinv-worknote` keeps line breaks; scope box may split across pages.
+- `estimate-parts.js`: third IIFE adds `growScopeBox`, and inserts the Scope of work section after `#lines-section` on saved Estimate, Quote and Sales Order records (`scopeSaveDoc` saves `j.note` on change).
+- `estimate-parts.css`: scope box styles, tighter part line spacing, wider customer cost column (118px) so the badge stays on one line.
+- Cache-bust `?v=v14b` on changed files. Header stays v14 (not yet pushed).
+
+## v14 EST-10010 fixes (local, not pushed)
+- Customer/boat/motor card no longer repeats the scope as "Note" on Estimate, Quote and Sales Order (the Scope of work box shows it). Invoice/Archive still show it there.
+- "Vendor needed" badge on folded Unknown vendor rows: the New Estimate save copied the unknown vendor onto the lines after the record was drawn, so the record is drawn again after saving.
+- Miscellaneous "Suggested / Use suggested" hint hidden while the misc price equals the suggestion; returns when the bill changes the suggestion.
+- Customer printouts (estimate, quote, sales order, invoice): no internal flags, no "No part # yet"; part # only when there is one.
+- Order status dropdown hidden on Estimate and Quote; shown on Sales Order.
+- Phone header: search box on its own full-width row under the title.
+- Folded rows show "1 × $21.95" (no "customer cost"); edit mode keeps the Customer cost column label.
+- Typing: autofill guard no longer sets readonly on focus, so the first typed letter is kept.
+- Cache-bust `?v=v14c`.

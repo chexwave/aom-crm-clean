@@ -405,3 +405,19 @@ jobs[].partsMarkupPct               // parts markup % for this record. Missing =
 - **Scroll:** re-drawing the same record (after a change on a line) keeps the scroll position instead of jumping to the top.
 
 - **Version:** header shows v13 (Dec 10, 2026).
+
+## One Add part button, one-time parts, price wording (Dec 10, 2026, t126u)
+- **One "Add part" button** on the New Estimate form, estimates, quotes and sales orders. The old "Add a part not on my list" / "+ Generic part" button is removed, and the generic-part name popup can no longer be reached.
+- The part name box searches the saved parts inventory as you type. Picking a suggestion fills the name, part #, vendor, source (if empty), purchase price and customer cost, and links the line to that inventory part (`catalogId`).
+- A typed name that exactly matches a saved part counts as that part. A typed name that matches nothing stays a **one-time part** on that document only and is flagged `generic: true` (not in catalog), the same flag the old "not on my list" button set. If the name (and part #) of a linked line is changed so it no longer matches, the link is dropped. No new fields.
+- A one-time line shows "One-time part" with an optional **Save to my parts inventory** button. Nothing is added to the inventory unless that button is tapped. The button adds a catalog part (`parts[]`) with the name, part #, vendor, purchase price (`cost`) and customer cost (`price`), qty on hand 0, then links the line (`catalogId`) and sets `savedToInventory: true` so the line shows "Saved in my parts inventory". If the part is already in the inventory, the line is linked to it instead of adding a copy. On the New Estimate form the same button links the unsaved row (`partCatalogId`), and the link is kept when the estimate is saved.
+- **Wording on internal screens:** "Cost" is now **Purchase price** (what the shop pays) and "Price" is now **Customer cost** (what the customer is charged). This covers the part editors, folded part rows, parts inventory list and detail, new part form, vendor parts table, margin hints, "customer cost needed" badge, and the markup hint. Only labels changed; data fields are still `cost` and `price`. Customer printouts and PDFs keep "Unit price" and "Amount" and never show the purchase price.
+- Header version v14.
+
+## Scope of work box and shorter parts section (Dec 10, 2026, t127u, t128u)
+- The work-type checkboxes (Winterize, Repair, Service...) are removed from the New Estimate form and the older unused new-estimate forms. The printed "Scope of work" heading no longer shows the work-type bubbles. Stored `workGroups` data is kept and still shows in the record summary ("Work") and lists.
+- The note box on the New Estimate form is now labeled **Scope of work** (same `jobs[].note` field, which prints under "Scope of work"). It starts about 9 lines tall and grows as he types, with no inner scrollbar.
+- Saved estimates, quotes and sales orders now have a **Scope of work** box under the parts section, so the scope can be written or changed after saving. It saves when he leaves the box. Before this, the note could only be entered on the New Estimate form.
+- Print: the scope keeps its line breaks and prints in full, even when long.
+- Estimate part lines no longer show the old "Not in catalog" strip (already replaced by the one-time hint in v14). The "One-time part" hint stays beside "Save to my parts inventory" because it fits on the same line on the phone. The stored not-in-catalog flag (`generic`) is unchanged. Part line spacing is tighter on the phone.
+- The "customer cost needed" badge stays on one line.

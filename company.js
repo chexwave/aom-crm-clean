@@ -637,7 +637,7 @@ function renderCompanyPricing(c) {
     <div class="co-grid">
       <section class="section">
         <h2>Parts markup</h2>
-        <p class="muted-copy">The shop standard is used whenever a cost is entered, to suggest a price. You can always change the price on a line. A vendor or a category can still use a different percent on the Parts page.</p>
+        <p class="muted-copy">The shop standard is used whenever a purchase price is entered, to suggest a customer cost. You can always change the customer cost on a line. A vendor or a category can still use a different percent on the Parts page.</p>
         <div class="form-grid">
           <div><label>Standard markup %</label><input name="defaultMarkupPct" type="number" min="0" step="1" value="${esc(String(markup))}" required></div>
         </div>
@@ -655,7 +655,7 @@ function renderCompanyPricing(c) {
     <div class="co-grid" style="margin-top:0.85rem">
       <section class="section">
         <h2>Default deposit</h2>
-        <p class="muted-copy">When a quote becomes a sales order, the default deposit is the parts cost. If there are no priced parts, it is this many hours of labor at the Tech rate. Someone can still override it if they record who, when, and why.</p>
+        <p class="muted-copy">When a quote becomes a sales order, the default deposit is the parts total on the sales order. If there are no priced parts, it is this many hours of labor at the Tech rate. Someone can still override it if they record who, when, and why.</p>
         <div class="form-grid">
           <div><label>Hours of labor when there are no priced parts</label><input name="depositLaborHours" type="number" min="0" step="0.25" value="${esc(String(hours))}" required></div>
         </div>
