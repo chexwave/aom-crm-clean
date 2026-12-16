@@ -1588,36 +1588,6 @@ function updateStatus(jid, status) {
   save(); show("job", jid);
 }
 
-function printInvoice(id) {
-  const j = jobs.find(x => x.id === id);
-  const w = window.open("", "_blank");
-  const laborTotal = j.labor.reduce((s,l) => s + (parseFloat(l.hours)||0)*RATES.tech, 0);
-  const serviceTotal = j.services.reduce((s,l) => s + (parseFloat(l.qty)||1) * (parseFloat(l.amount)||0), 0);
-  const partsTotal = j.parts.reduce((s,l) => s + (parseFloat(l.qty)||0)*(parseFloat(l.price)||0), 0);
-  const pid = punchLabel(j);
-  const jnum = jobLabel(j);
-  w.document.write(`
-    <html><head><title>Invoice ${jnum}</title>
-    <style>body{font-family:sans-serif;max-width:700px;margin:2rem auto;color:#000} table{width:100%;border-collapse:collapse} td,th{padding:4px;border-bottom:1px solid #002868;text-align:left} .right{text-align:right}</style>
-    </head><body>
-    <h1 style="color:#002868">American Outboard Motors</h1>
-    <p>12611 Ocean Gateway, Cordova, MD 21625</p>
-    <hr style="border-color:#bf0a30">
-    <p><strong>${j.customerName}</strong><br>${j.address||""}<br>${j.phone||""} ${j.email||""}</p>
-    <p>Boat: ${j.boat||""} · Motor: ${j.motor||""}<br>Year: ${j.year||""} · SN: ${j.sn||""} · Family: ${j.family||""}<br>Received: ${j.received||""}</p>
-    <h3>Labor</h3>
-    <table>${j.labor.map(l=>`<tr><td>${l.hours} hrs</td><td>${l.desc}</td><td class="right">$${((l.hours||0)*RATES.tech).toFixed(2)}</td></tr>`).join("")}</table>
-    <h3>Services</h3>
-    <table>${j.services.map(l=>`<tr><td>${l.qty||1}x</td><td>${l.desc}</td><td class="right">$${((l.qty||1)*(l.amount||0)).toFixed(2)}</td></tr>`).join("")}</table>
-    <h3>Parts</h3>
-    <table>${j.parts.map(l=>`<tr><td>${l.qty}x</td><td>${l.desc}</td><td class="right">$${((l.qty||0)*(l.price||0)).toFixed(2)}</td></tr>`).join("")}</table>
-    <h2 class="right" style="color:#002868">Total: $${(laborTotal+serviceTotal+partsTotal).toFixed(2)}</h2>
-    <p>Job: ${jnum}<br>TimeChex punch ID: ${pid}</p>
-    </body></html>`);
-  w.document.close();
-  w.print();
-}
-
 function exportData() {
   const blob = new Blob([JSON.stringify({jobs, customers, parts}, null, 2)], {type:"application/json"});
   const a = document.createElement("a");

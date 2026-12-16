@@ -585,9 +585,10 @@ function renderCompanyBusiness(c, missing) {
   </section>
   <section class="section admin-card" style="margin-top:0.85rem">
     <h3>Admin utilities</h3>
-    <p class="muted-copy">Tools for this computer copy of the CRM. Reset seed restores the sample shop data (company settings are kept).</p>
+    <p class="muted-copy">Tools for this computer copy of the CRM. Reset seed restores the sample shop data (company settings are kept). Export backup saves all CRM data to one file. Restore backup puts a backup file back (it replaces what is here).</p>
     <div class="admin-actions">
-      <button type="button" class="ghost-btn" onclick="exportData()">Export all data</button>
+      <button type="button" class="ghost-btn" data-testid="export-backup" onclick="exportBackup()">Export backup</button>
+      <button type="button" class="ghost-btn" data-testid="restore-backup" onclick="restoreBackup()">Restore backup</button>
       <button type="button" class="ghost-btn" onclick="resetSeed()">Reset to sample data</button>
       <button type="button" class="ghost-btn" onclick="show('board')">Open work list</button>
       <button type="button" class="ghost-btn" onclick="show('parts')">Open parts</button>

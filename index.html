@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>American Outboard Motors — CRM</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230B1F3A' width='32' height='32' rx='6'/%3E%3Cpath fill='%23C41E3A' d='M0 24h32v8H0z'/%3E%3Cpath fill='%23fff' d='M16 7.2l1.54 3.12 3.45.5-2.5 2.43.59 3.44L16 15.05l-3.08 1.64.59-3.44-2.5-2.43 3.45-.5z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=v14e">
+  <link rel="stylesheet" href="styles.css?v=v14g">
 <link rel="stylesheet" href="invoice-app.css?v=est1">
 <link rel="stylesheet" href="profiles.css?v=est1">
 <link rel="stylesheet" href="inventory.css?v=v14">
@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="calendar.css?v=v14d">
 <link rel="stylesheet" href="timesheets.css?v=tcx3">
 <link rel="stylesheet" href="estimate-parts.css?v=v14c">
+<link rel="stylesheet" href="shopchex.css?v=sc2">
 </head>
 <body>
 <header>
@@ -40,7 +41,7 @@
   <div class="app-switcher" aria-label="App suite">
     <button class="on" type="button" title="CRM — this app">CRM</button>
     <button type="button" title="TimeChex — timesheets" onclick="show('timesheets')">TimeChex</button>
-    <button class="soon" type="button" title="4D calendar — coming" onclick="hubComing('ShopChex')">ShopChex</button>
+    <button type="button" title="ShopChex — 3D shop day view" onclick="show('shopchex')">ShopChex</button>
   </div>
 
   <div class="sidebar-nav">
@@ -117,19 +118,21 @@
   <button class="btn" style="display:block;width:100%;margin:0;background:#fff;color:#0B1F3A;border:none" onclick="show('newmotor');toggleAddMenu()">New Motor</button>
 </div>
 
-<script src="app.js?v=v14c"></script>
-<script src="pipeline.js?v=v14c"></script>
+<script src="app.js?v=v14f"></script>
+<script src="pipeline.js?v=v14g"></script>
 <script src="work.js?v=v14c"></script>
-<script src="hub.js?v=v14"></script>
+<script src="hub.js?v=v14h"></script>
 <script src="invoice.js?v=v14c"></script>
 <script src="profiles.js?v=est1"></script>
 <script src="inventory.js?v=v14"></script>
-<script src="company.js?v=v14"></script>
+<script src="company.js?v=v14g"></script>
 <script src="techs.js?v=v14e"></script>
-<script src="calendar.js?v=est1"></script>
+<script src="calendar.js?v=sc1"></script>
 <script src="timesheets.js?v=tcx3"></script>
-<script src="timechex-link.js?v=tcx3"></script>
+<script src="timechex-link.js?v=v14g"></script>
 <script src="estimate-parts.js?v=v14c"></script>
+<script src="native-bridge.js?v=v14g"></script>
+<script src="shopchex.js?v=sc2"></script>
 <script>
 function toggleCategory(id) {
   const el = document.getElementById('cat-' + id);

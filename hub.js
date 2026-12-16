@@ -340,13 +340,13 @@ function renderHome() {
       <section class="tile tile-world" onclick="show('shopchex')">
         <div class="tile-head">
           <h2>ShopChex World</h2>
-          <span class="coming-tag">Coming</span>
+          <span class="coming-tag">Beta</span>
         </div>
-        <p class="muted-copy">The 4D calendar viewer — a 3D yard of the shop. Not connected to live sales orders yet.</p>
+        <p class="muted-copy">The 4D calendar — the shop and yard in 3D for any day, built from the same schedule as the Calendar.</p>
         <div class="world-preview">
           <img src="assets/shopchex-world-preview.png" alt="Preview of ShopChex World, a 3D shop yard">
         </div>
-        <span class="tile-go">Open preview →</span>
+        <span class="tile-go">Open ShopChex →</span>
       </section>
 
       <section class="tile tile-cal" onclick="show('calendar')">
@@ -607,9 +607,10 @@ function renderCompany() {
 
   <section class="card admin-card">
     <h3>Admin utilities</h3>
-    <p class="muted-copy">Tools for this computer copy of the CRM. Reset seed restores the sample shop data.</p>
+    <p class="muted-copy">Tools for this computer copy of the CRM. Reset seed restores the sample shop data. Export backup saves all CRM data to one file. Restore backup puts a backup file back (it replaces what is here).</p>
     <div class="admin-actions">
-      <button type="button" class="ghost-btn" onclick="exportData()">Export all data</button>
+      <button type="button" class="ghost-btn" data-testid="export-backup" onclick="exportBackup()">Export backup</button>
+      <button type="button" class="ghost-btn" data-testid="restore-backup" onclick="restoreBackup()">Restore backup</button>
       <button type="button" class="ghost-btn" onclick="resetSeed()">Reset to sample data</button>
       <button type="button" class="ghost-btn" onclick="show('board')">Open work list</button>
       <button type="button" class="ghost-btn" onclick="show('archive')">Open archive</button>
@@ -682,7 +683,7 @@ function removeCompanyFile(i) {
   show("company");
 }
 
-/* ---------- ShopChex placeholder ---------- */
+/* ---------- ShopChex placeholder (replaced by shopchex.js when it loads) ---------- */
 function renderShopChex() {
   return `
   <div class="page-head">

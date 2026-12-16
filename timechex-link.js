@@ -149,7 +149,12 @@
     const name = jobsFilename(at);
     const text = JSON.stringify(file, null, 2);
     let how = "saved";
-    try {
+    if (window.CrmNative && window.CrmNative.isNative()) {
+      // Android app: save the file on the phone or share it (email, Drive, TimeChex).
+      const r = await window.CrmNative.saveOrShare(name, text, { title: "Send to TimeChex", hint: "Share it to the techs (email or TimeChex), or save it on this phone.", shareTitle: "Jobs for TimeChex", message: "Open this file in TimeChex: Menu, Get jobs from the office." });
+      if (!r) { if (typeof toast === "function") toast("Nothing was sent."); return file; }
+      how = r;
+    } else try {
       const f = typeof File === "function" ? new File([text], name, { type: "application/json" }) : null;
       if (f && navigator.canShare && navigator.canShare({ files: [f] }) && navigator.share) {
         await navigator.share({ files: [f], title: "Jobs for TimeChex", text: "Open this file in TimeChex: Menu, Get jobs from the office." });

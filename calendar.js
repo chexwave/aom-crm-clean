@@ -171,9 +171,9 @@ function renderCalendar() {
       <div>
         <p class="crumb"><a href="#" onclick="show('home');return false">Back to Hub</a></p>
         <h2>Calendar</h2>
-        <p class="muted-copy">The shop week at a glance — jobs, who is on them, and who is off. This is the same schedule ShopChex will read later.</p>
+        <p class="muted-copy">The shop week at a glance — jobs, who is on them, and who is off. ShopChex shows this same schedule in 3D.</p>
       </div>
-      <span class="cal-shopchex-note" data-testid="shopchex-note" title="ShopChex is the future 3D shop calendar. It will read this same schedule.">Open in ShopChex (3D) — coming soon</span>
+      <button type="button" class="cal-shopchex-note" data-testid="shopchex-note" title="See this day in the 3D shop" onclick="openShopChex(calKey(calendarCursor))">Open in ShopChex (3D)</button>
     </div>
 
     ${renderCalToolbar(title, mode)}
@@ -463,7 +463,7 @@ function renderCalJobPanel(id, focus) {
     ${conflicts.length ? "" : ""}
     <div class="cal-drawer-actions">
       <button type="button" class="btn" onclick="closeCalDrawer(); (typeof openWorkDoc === 'function' ? openWorkDoc('${esc(j.id)}') : show('job','${esc(j.id)}'))">Open in Work</button>
-      <span class="cal-shopchex-note sm" data-testid="shopchex-note">Open in ShopChex (3D) — coming soon</span>
+      ${j.schedule && j.schedule.start ? `<button type="button" class="cal-shopchex-note sm" data-testid="shopchex-note" onclick="closeCalDrawer(); openShopChex('${esc(calKey(j.schedule.start))}','${esc(j.id)}')">Show in ShopChex (3D)</button>` : ""}
     </div>
     <h4>Reschedule or reassign</h4>
     <p class="muted-copy">Same rules as the Techs page. A warning shows if this lands on a usual day off or during time off, but you can still save.</p>

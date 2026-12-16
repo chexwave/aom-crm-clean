@@ -178,7 +178,11 @@ A customer may start added work as a **separate quote**. That quote still needs 
 
 ## Scheduling (ShopChex hooks)
 
-`assignedTo` (primary tech name), `assignedTechId` (primary tech id), `assignedTechIds` (every assigned tech id), and `schedule.start` are the fields ShopChex should read to place work on the yard and on the calendar. A job can be assigned to more than one person; it should appear for each id in `assignedTechIds`. The CRM is the source of truth for the document; ShopChex displays it. Technician roster: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**.
+`assignedTo` (primary tech name), `assignedTechId` (primary tech id), `assignedTechIds` (every assigned tech id), and `schedule.start` are the fields ShopChex should read to place work on the yard and on the calendar. A job can be assigned to more than one person; it should appear for each id in `assignedTechIds`. The CRM is the source of truth for the document; ShopChex displays it and never writes to it.
+
+**ShopChex Phase 1 placement (read-only, no new fields):** for the picked day, jobs that pass the Calendar rule (quote, sales order or invoice with `schedule.start` on that day; not estimates, archived or merged) fill Bay 1, Bay 2, then three work stands, in time order (any-time jobs last). Several jobs on one boat share one boat. Remaining yard spots show active boats whose `location` mentions "shop" or "yard" right now (status: In Progress / Waiting / Ready for pickup / Stored). The boat is found by `boatId`, then by name. Placeholder hull length comes from the boat's `size` in feet (default 20 ft). The floor pad and label edge use the first real tech's color. 3D look fields (hull type, color, etc.) are NOT added yet — waiting on Michael's approval.
+
+Technician roster: **AOM Shop**, **Bill**, **Dora**, **Jeremy**, **Michael**.
 
 ## Customers, boats, and motors (profiles, added Nov 29, 2026)
 
@@ -299,7 +303,7 @@ The Calendar page (`calendar.js`) is the shop-wide schedule. It reads the same d
 - **Unscheduled queue:** the same list as the Techs page (`jobsNeedingAssignOrSchedule`) — open sales orders and quotes with labor that still need a date or a real person. Jobs sitting with AOM Shop stay in this list until someone is picked, even if they already have a date.
 - **Scheduling from the calendar:** clicking a job opens a side panel to view details, jump to the Work record, or reschedule / reassign (date, any time vs a specific clock time, one or more techs) using the same Time Off / Sunday amber warning as the Techs page (`scheduleConflicts` / `scheduleConflictsAll`). Warnings check every assigned tech and name whoever is off. Clicking an empty day, or **+ Add Time Off**, lets you schedule a job from the queue onto that day or add a `techs[].timeOff` entry. Warnings never hard-block a save.
 - **More than one tech:** a job assigned to two or more people (for example Bill and Jeremy) shows in each of their Day by Tech columns, with a small "with Jeremy" / "with Bill" badge. Week and month pills show every assigned tech's color dot. Filtering by any of those techs shows the job. The Techs page lists the job under each assigned person.
-- ShopChex World will later read the same `assignedTo`, `assignedTechId`, `assignedTechIds`, `schedule`, `techs[].timeOff`, and `techs[].availability` fields; the Calendar shows an "Open in ShopChex (3D) — coming soon" note until that app is connected.
+- ShopChex (Phase 1, `shopchex.js`) reads the same `assignedTo`, `assignedTechId`, `assignedTechIds` and `schedule` fields as the Calendar. The Calendar header has "Open in ShopChex (3D)" and each job drawer has "Show in ShopChex (3D)". Time off is not drawn in 3D yet.
 
 ## Company profile
 
@@ -421,3 +425,5 @@ jobs[].partsMarkupPct               // parts markup % for this record. Missing =
 - Print: the scope keeps its line breaks and prints in full, even when long.
 - Estimate part lines no longer show the old "Not in catalog" strip (already replaced by the one-time hint in v14). The "One-time part" hint stays beside "Save to my parts inventory" because it fits on the same line on the phone. The stored not-in-catalog flag (`generic`) is unchanged. Part line spacing is tighter on the phone.
 - The "customer cost needed" badge stays on one line.
+
+**ShopChex AOM storage boats:** the 12 fleet models and 4 kit parts shown in the ShopChex storage area are display models only. They are not customer or boat records, add no fields, and are never saved to `aom_*` data. The only saved setting is the view choice `aom_shopchex_storage` ("1"/"0").

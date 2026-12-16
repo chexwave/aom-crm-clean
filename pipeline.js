@@ -1692,7 +1692,7 @@ function renderInvoiceDoc(id) {
     <h2>Invoice document</h2>
     <div>
       <button class="btn secondary" onclick="show('${docStage(j) === "Archive" ? "archive-doc" : "job"}','${j.id}')">← Back</button>
-      <button class="btn" onclick="window.print()">Print / PDF</button>
+      <button class="btn" onclick="crmPrint()">Print / PDF</button>
     </div>
   </div>
   ${invoiceInnerHtml(j)}`;
@@ -1830,11 +1830,6 @@ function createQuote(e) {
 }
 
 // The Customers list and customer profile now live in profiles.js (one builder).
-
-function printInvoice(id) {
-  show("invoice-doc", id);
-  setTimeout(() => window.print(), 250);
-}
 
 const _show = show;
 show = function(view, id) {

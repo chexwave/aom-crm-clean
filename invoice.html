@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invoice — American Outboard Motors</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230B1F3A' width='32' height='32' rx='6'/%3E%3Cpath fill='%23C41E3A' d='M0 24h32v8H0z'/%3E%3Cpath fill='%23fff' d='M16 7.2l1.54 3.12 3.45.5-2.5 2.43.59 3.44L16 15.05l-3.08 1.64.59-3.44-2.5-2.43 3.45-.5z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="invoice.css?v=v14c">
 <style>
   @page {
@@ -66,19 +67,20 @@
   <button type="button" id="pinv-back">Back to CRM</button>
   <button type="button" id="pinv-edit" onclick="invToggleEdit()">Edit notes and terms</button>
   <button type="button" class="light" onclick="invResetTerms()">Standard terms</button>
-  <button type="button" class="primary" data-testid="do-print" onclick="window.print()">Print / Save as PDF</button>
+  <button type="button" class="primary" data-testid="do-print" onclick="crmPrint()">Print / Save as PDF</button>
 </div>
 <p class="pinv-hint">Letter size. To make a PDF, choose <strong>Save as PDF</strong> as the printer. Turn on <strong>Background graphics</strong> and turn off <strong>Headers and footers</strong> for the cleanest copy.</p>
 <div id="pinv-root"></div>
 <main id="app" hidden></main>
-<script src="app.js?v=est1"></script>
-<script src="pipeline.js?v=v14c"></script>
+<script src="app.js?v=v14f"></script>
+<script src="pipeline.js?v=v14g"></script>
 <script src="work.js?v=est1"></script>
-<script src="hub.js?v=est1"></script>
+<script src="hub.js?v=v14g"></script>
 <script src="invoice.js?v=v14c"></script>
 <script src="profiles.js?v=est1"></script>
 <script src="inventory.js?v=est1"></script>
-<script src="company.js?v=est1"></script>
+<script src="company.js?v=v14g"></script>
+<script src="native-bridge.js?v=v14g"></script>
 <script>
   (function fitSheet() {
     const set = () => {
