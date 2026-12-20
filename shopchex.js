@@ -33,12 +33,12 @@ var SC_FLEET = [
   { id: "10", file: "10_pwc_jetski_v2.glb", short: "PWC Jet Ski V2", ver: "V2", hull: "PWC", feet: 10.5, support: "pwc" },
   { id: "11", file: "11_jon_boat_14ft_v2.glb", short: "14' Jon Boat V2", ver: "V2", hull: "Jon boat", feet: 14, support: "flat" }
 ];
-/* Kit parts on display by the parts shed */
+/* Kit parts on display in the motor section, by building 2 */
 var SC_KIT = [
-  { id: "kit-outboard", file: "outboard_v6.glb", short: "V6 Outboard", hull: "Kit part · motor", x: 19.6, z: 51.5, lift: 1.18, stand: "rack" },
-  { id: "kit-sterndrive", file: "sterndrive_outdrive.glb", short: "Sterndrive", hull: "Kit part · drive", x: 21.2, z: 51.5, lift: 0.85, stand: "rack" },
-  { id: "kit-jack", file: "boat_jack_stand.glb", short: "Jack Stand", hull: "Kit part · support", x: 19.6, z: 54.4, lift: 0, stand: "" },
-  { id: "kit-blocks", file: "keel_cribbing_blocks.glb", short: "Keel Blocks", hull: "Kit part · support", x: 21.2, z: 54.4, lift: 0, stand: "" }
+  { id: "kit-outboard", file: "outboard_v6.glb", short: "V6 Outboard", hull: "Kit part · motor", x: 65, z: 87.6, lift: 1.18, stand: "rack" },
+  { id: "kit-sterndrive", file: "sterndrive_outdrive.glb", short: "Sterndrive", hull: "Kit part · drive", x: 67.2, z: 87.6, lift: 0.85, stand: "rack" },
+  { id: "kit-jack", file: "boat_jack_stand.glb", short: "Jack Stand", hull: "Kit part · support", x: 69.4, z: 87.6, lift: 0, stand: "" },
+  { id: "kit-blocks", file: "keel_cribbing_blocks.glb", short: "Keel Blocks", hull: "Kit part · support", x: 71.6, z: 87.6, lift: 0, stand: "" }
 ];
 /* Show/hide groups. Tagged ones come from the model files (extras.shopchex_*);
    the Master CP04 boats have no tags, so those use part names. */
@@ -64,30 +64,55 @@ var SC_MODEL_GROUPS = {
   "05": ["ttop"], "06": ["bimini", "sunpad"], "07": ["sails"], "08": ["tower", "flybridge", "chair", "bowrail"],
   "09": ["portconsole", "seats"], "10": ["seat", "enginebay"], "11": ["jonseats", "gear"]
 };
-/* Storage pads in the AOM storage area behind the customer yard (x, z, yaw) */
-var SC_STORAGE_SPOTS = [
-  { x: -16.5, z: 42, yaw: 0 }, { x: -11, z: 42, yaw: 0 }, { x: -5.5, z: 42, yaw: 0 },
-  { x: 0, z: 42, yaw: 0 }, { x: 5.5, z: 42, yaw: 0 }, { x: 11, z: 42, yaw: 0 },
-  { x: -16.5, z: 56, yaw: 0 }, { x: -10.5, z: 56, yaw: 0 }, { x: -2.5, z: 56, yaw: 0 },
-  { x: 5.5, z: 56, yaw: 0 }, { x: 11, z: 56, yaw: 0 }, { x: 15.8, z: 56, yaw: 0 }
-];
-var SC_LOT = { x0: -24, x1: 24, z0: -13, z1: 64 };
-var SC_BAYS = [
-  { id: "bay1", label: "Bay 1", x: -4.0, y: 0.72, z: -0.5, kind: "bay" },
-  { id: "bay2", label: "Bay 2", x: 2.2, y: 0.72, z: -0.5, kind: "bay" }
-];
-var SC_STANDS = [
-  { id: "stand1", label: "Work stand 1", x: -14.5, y: 0.6, z: -3.5, kind: "stand" },
-  { id: "stand2", label: "Work stand 2", x: -14.5, y: 0.6, z: 6.0, kind: "stand" },
-  { id: "stand3", label: "Work stand 3", x: 14.5, y: 0.6, z: -3.5, kind: "stand" }
-];
-var SC_YARD = (function() {
+/* ---------- The real AOM site (from Michael's zone map + satellite) ----------
+   Site meters: +X = east, +Z = south (north is -Z), US Route 50 runs north-south on the west edge.
+   Scale is a best guess from the satellite view (about 0.09 m per screenshot pixel).
+   Zones: C = customer boats & parking (strip by the road), S = AOM storage boats (north + the driveway),
+   M = motor section (southeast, racks of outboards). Building 1 = work shop & office, 2 = front office & sales. */
+var SC_SITE = { cx: 64, cz: 88, x0: 12, x1: 122, z0: 2, z1: 172, roadX: 9.5 };
+var SC_SHOP = { x: 46.5, z: 123, yaw: -Math.PI / 2 };   // the shop model is building 1; its doors face the road (west). Interior is packed with storage.
+function scShopToSite(lx, lz) { return { x: SC_SHOP.x - lz, z: SC_SHOP.z + lx }; }
+/* AOM storage pads in zone S (x, z, yaw): north row + the row along the driveway */
+var SC_STORAGE_SPOTS = (function() {
+  const ord = ["11", "10", "09", "02", "05", "01", "03a", "03b", "04", "06", "08", "07"];
+  const pos = {
+    "11": [14.5, 16], "10": [19.5, 16], "09": [24.5, 16], "02": [29.5, 16], "05": [34.6, 16],
+    "01": [31, 73.5], "03a": [37.5, 73.5], "03b": [44, 73.5], "04": [50.5, 73.5], "06": [57, 73.5], "08": [64, 73.5], "07": [71.2, 73.5]
+  };
+  return SC_FLEET.map(m => { const p = pos[m.id] || [14 + ord.indexOf(m.id) * 5, 16]; return { x: p[0], z: p[1], yaw: 0 }; });
+})();
+/* No work bays inside building 1: the shop is packed full of stored stuff (Michael, Dec 16).
+   All shop jobs go on the outdoor work stands south of the shop. 8 stands: two rows of 4. */
+var SC_STANDS = (function() {
   const out = [];
-  [15.5, 26].forEach((z, r) => {
-    for (let i = 0; i < 7; i++) out.push({ id: "yard" + (r * 7 + i + 1), label: "Yard spot " + (r * 7 + i + 1), x: -13.5 + i * 4.5, y: 0.75, z, kind: "yard" });
+  [[136.5, 0], [146, Math.PI]].forEach(([z, yaw]) => {
+    [38, 43.5, 49, 54.5].forEach(x => { const n = out.length + 1; out.push({ id: "stand" + n, label: "Work stand " + n, x, y: 0.6, z, kind: "stand", yaw }); });
   });
   return out;
 })();
+/* The one empty spot kept clear inside the packed shop, for the bay Michael plans to clear by next year.
+   Site box of building 1 interior: x 39.3-53.7, z 114.9-131.1. Future bay is by the west (road side) door. */
+var SC_FUTURE_BAY = { x0: 39.9, x1: 47.4, z0: 115.8, z1: 121.3, label: "Future bay (2027)" };
+/* Zone C: customer boat spots along Route 50, bows to the road; spot 1 is by the shop */
+var SC_YARD = (function() {
+  const out = [];
+  for (let i = 0; i < 22; i++) out.push({ id: "yard" + (i + 1), label: "Customer spot " + (i + 1), x: 18.5, y: 0.75, z: 132 - i * 4.5, kind: "yard", yaw: -Math.PI / 2 });
+  return out;
+})();
+/* Zones (outlines on the ground, colors from Michael's map) */
+var SC_ZONES = [
+  { id: "C", name: "Customer boats & parking", color: "#F08A24", pts: [[12, 31], [30.5, 31], [30.5, 141.5], [12, 141.5]] },
+  { id: "S", name: "AOM storage boats", color: "#E9C21E", pts: [[12, 3], [72, 3], [72, 24], [96, 24], [96, 82], [28, 82], [28, 29.5], [12, 29.5]] },
+  { id: "M", name: "Motor section", color: "#38A84A", pts: [[62.5, 84.5], [123, 84.5], [123, 171], [56, 171], [56, 141.5], [62.5, 141.5]] }
+];
+/* Camera presets (site center, half sizes, tilt) */
+var SC_VIEWS = {
+  yard: { label: "Whole yard", c: [65, 86], hx: 58, hz: 86, elev: 62, azim: 0, dElev: 42, dAzim: -18 },
+  shop: { label: "Shop", c: [45.5, 132], hx: 12, hz: 18, elev: 50, azim: -55, dElev: 40, dAzim: -55 },
+  cust: { label: "Customer boats", c: [21, 83], hx: 10, hz: 56, elev: 66, azim: -8, dElev: 40, dAzim: -80 },
+  storage: { label: "AOM storage", c: [46, 46], hx: 34, hz: 38, elev: 60, azim: 0, dElev: 40, dAzim: -10 },
+  motors: { label: "Motor section", c: [91, 126], hx: 31, hz: 43, elev: 56, azim: 18, dElev: 40, dAzim: 24 }
+};
 
 /* ---------- Dates + small helpers ---------- */
 function scKey(d) {
@@ -196,9 +221,9 @@ function scNeedsList() {
   return typeof jobsNeedingAssignOrSchedule === "function" ? jobsNeedingAssignOrSchedule() : [];
 }
 
-/* Spots for the chosen day:
-   - jobs on that day fill Bay 1, Bay 2, then the work stands, then the yard
-   - boats sitting at the shop or yard right now fill the remaining yard spots */
+/* Spots for the chosen day (building 1 = the shop, packed full, so nothing goes inside; zone C = customer strip by Route 50):
+   - jobs on that day fill the outdoor work stands south of the shop, then zone C
+   - boats at the shop or yard right now: in-progress work takes a free work stand, the rest go to zone C */
 function scPlacements(key) {
   const groups = [];
   const byKey = {};
@@ -208,11 +233,11 @@ function scPlacements(key) {
     if (!byKey[k]) { byKey[k] = { key: k, boat, jobs: [], source: "day" }; groups.push(byKey[k]); }
     byKey[k].jobs.push(j);
   });
-  const slots = SC_BAYS.concat(SC_STANDS);
+  const slots = SC_STANDS.slice();
   const yard = SC_YARD.slice();
   const out = [];
-  groups.forEach((g, i) => {
-    const spot = i < slots.length ? slots[i] : yard.shift();
+  groups.forEach(g => {
+    const spot = slots.length ? slots.shift() : yard.shift();
     if (spot) out.push(Object.assign(g, { spot }));
   });
   const list = typeof boats !== "undefined" ? boats : [];
@@ -221,9 +246,12 @@ function scPlacements(key) {
     if (!b || byKey["b:" + b.id]) return;
     if (b.status && b.status !== "Active") return;
     if (!/shop|yard/i.test(String(b.location || ""))) return;
-    if (!yard.length) return;
+    if (!yard.length && !slots.length) return;
     const recs = jobList.filter(j => !j.mergedInto && (j.boatId === b.id) && scStage(j) !== "Estimate" && scStage(j) !== "Archive");
-    out.push({ key: "b:" + b.id, boat: b, jobs: recs, source: "yard", spot: yard.shift() });
+    const g = { key: "b:" + b.id, boat: b, jobs: recs, source: "yard" };
+    // work in progress takes a free outdoor work stand; waiting / ready / stored boats sit in zone C
+    const spot = (scGroupStatus(g) === "In Progress" && slots.length) ? slots.shift() : yard.shift();
+    if (spot) out.push(Object.assign(g, { spot }));
   });
   return out;
 }
@@ -322,21 +350,17 @@ function scRenderUI() {
 }
 
 function scLegendHTML() {
+  const ids = { yard: "sc-view-yard", shop: "sc-view-shop", cust: "sc-view-cust", storage: "sc-view-storage", motors: "sc-view-motors" };
   return `<div class="sc-legend" data-testid="sc-legend">
     <button type="button" class="sc-x" aria-label="Close" onclick="scToggleLegend()">✕</button>
-    <p><b>Bays and work stands</b> — jobs on the picked day.</p>
-    <p><b>Yard</b> — boats sitting at the shop or yard right now.</p>
-    <p><b>Colored pad</b> — the tech on the job. Gray boats are stand-ins until boat looks are added.</p>
-    <p><b class="sc-aom-key">Blue pad</b> — AOM storage boats (the model set, not customer records).</p>
+    <div class="sc-views" data-testid="sc-views">${Object.keys(ids).map(k => `<button type="button" class="sc-btn ${scState.view === k ? "on" : ""}" data-testid="${ids[k]}" onclick="scPickView('${k}')">${SC_VIEWS[k].label}</button>`).join("")}</div>
+    <p class="sc-key"><span><i class="sc-kdot" style="background:#1D4E89"></i>Tech pad</span><span><i class="sc-kdot" style="background:#2F6FD6"></i>AOM storage</span><span><i class="sc-kdot" style="background:#9AA1AA"></i>Stand-in boat</span></p>
+    <p class="sc-key"><span><b class="sc-zc">C</b> Customers</span><span><b class="sc-zs">S</b> Storage</span><span><b class="sc-zm">M</b> Motors</span><span><b>1</b> Shop <b>2</b> Sales</span></p>
     <label class="sc-switch" data-testid="sc-storage-toggle">
       <input type="checkbox" ${scStorageOn() ? "checked" : ""} onchange="scSetStorage(this.checked)">
       <span>Show AOM storage boats</span>
     </label>
-    <div class="sc-legend-btns">
-      <button type="button" class="sc-btn ${scState.view === "storage" ? "on" : ""}" data-testid="sc-view-storage" onclick="scViewStorage()">Go to storage</button>
-      <button type="button" class="sc-btn ${scState.view === "shop" ? "on" : ""}" data-testid="sc-view-shop" onclick="scViewShop()">Go to shop</button>
-    </div>
-    <p class="sc-hint">Drag to turn · pinch or scroll to zoom · tap a boat for details.</p>
+    <p class="sc-hint">Drag to turn · pinch to zoom · tap a boat</p>
   </div>`;
 }
 
@@ -521,10 +545,11 @@ function scSetStorage(on) {
   scState.storage = !!on;
   try { localStorage.setItem("aom_shopchex_storage", on ? "1" : "0"); } catch (e) {}
   if (!on && String(scState.selected || "").startsWith("s:")) { scState.selected = null; scState.focusKey = null; }
-  if (!on && scState.view === "storage") scState.view = "shop";
+  const wasStorage = scState.view === "storage";
   scApplyStorage();
   scRenderUI();
-  if (scWorld) scResetView();
+  if (scWorld && !on && wasStorage) scGoView("shop");
+  else scRequestRender();
 }
 function scApplyStorage() {
   const w = scWorld;
@@ -618,8 +643,9 @@ function scLoadThree() {
   return Promise.all([
     import("./assets/vendor/three/three.module.js"),
     import("./assets/vendor/three/GLTFLoader.js"),
-    import("./assets/vendor/three/OrbitControls.js")
-  ]).then(([THREE, G, O]) => (scThreeLib = { THREE, GLTFLoader: G.GLTFLoader, OrbitControls: O.OrbitControls }));
+    import("./assets/vendor/three/OrbitControls.js"),
+    import("./assets/vendor/three/BufferGeometryUtils.js")
+  ]).then(([THREE, G, O, U]) => (scThreeLib = { THREE, GLTFLoader: G.GLTFLoader, OrbitControls: O.OrbitControls, BufferGeometryUtils: U }));
 }
 function scSetLoading(msg) {
   const el = document.getElementById("scLoading");
@@ -670,7 +696,7 @@ function scBuildWorld(lib) {
 
   const scene = new THREE.Scene();
   scene.background = scSkyTexture(THREE);
-  scene.fog = new THREE.Fog("#DCEAF6", 230, 520);
+  scene.fog = new THREE.Fog("#DCEAF6", 420, 1100);
 
   // brighter, filmic look so the model colors read true instead of pale
   renderer.toneMapping = THREE.NeutralToneMapping !== undefined ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
@@ -687,38 +713,40 @@ function scBuildWorld(lib) {
     skyMesh.geometry.dispose(); skyMesh.material.dispose(); skyTex.dispose();
   } catch (e) { /* no environment light; plain lights still work */ }
 
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 700);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.6, 1500);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
   controls.maxPolarAngle = 1.38;
   controls.minDistance = 3;
-  controls.maxDistance = 190;
+  controls.maxDistance = 420;
   controls.screenSpacePanning = false;
 
   scene.add(new THREE.HemisphereLight("#FFFFFF", "#8FA37E", 1.35));
   const sun = new THREE.DirectionalLight("#FFF8EE", 2.9);
-  sun.position.set(-26, 44, 34);
+  sun.position.set(SC_SITE.cx - 46, 80, SC_SITE.cz + 58);
   const fill = new THREE.DirectionalLight("#E6F0FF", 0.7);
-  fill.position.set(30, 22, -20);
+  fill.position.set(SC_SITE.cx + 40, 30, SC_SITE.cz - 40);
   scene.add(fill);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowRes = scIsPhone() ? 2048 : 4096;
+  sun.shadow.mapSize.set(shadowRes, shadowRes);
+  sun.shadow.normalBias = 0.04;
   const sc = sun.shadow.camera;
-  sc.left = -48; sc.right = 48; sc.top = 56; sc.bottom = -56; sc.near = 1; sc.far = 170;
+  sc.left = -108; sc.right = 108; sc.top = 112; sc.bottom = -112; sc.near = 1; sc.far = 320;
   sun.shadow.bias = -0.0008;
-  sun.target.position.set(0, 0, 22);
+  sun.target.position.set(SC_SITE.cx, 0, SC_SITE.cz);
   scene.add(sun, sun.target);
 
-  scWorld = { THREE, renderer, scene, camera, controls, host, groups: [], boatRoot: new THREE.Group(), storageRoot: new THREE.Group(), storageItems: [], meshes: [], raf: 0, mats: {}, loader: new lib.GLTFLoader() };
+  scWorld = { THREE, lib, renderer, scene, camera, controls, host, groups: [], boatRoot: new THREE.Group(), storageRoot: new THREE.Group(), storageItems: [], meshes: [], raf: 0, mats: {}, loader: new lib.GLTFLoader() };
   scWorld.storageRoot.visible = scStorageOn();
   scene.add(scWorld.boatRoot, scWorld.storageRoot);
   scBuildGround();
+  scResize();
   scResetView(true);
 
   controls.addEventListener("change", scRequestRender);
   scWorld.ro = new ResizeObserver(() => scResize());
   scWorld.ro.observe(host);
-  scResize();
   scBindPicking();
   scPlaceBoats();
 }
@@ -732,8 +760,14 @@ function scTextTexture(text, opts) {
   const THREE = scWorld.THREE;
   const o = Object.assign({ w: 512, h: 128, font: "bold 76px Arial, sans-serif", color: "rgba(255,255,255,0.92)" }, opts || {});
   const c = document.createElement("canvas");
+  const mg = c.getContext("2d");
+  mg.font = o.font;
+  const need = Math.ceil(mg.measureText(text).width / 0.92);
+  if (need > o.w) o.w = Math.min(4096, need);
   c.width = o.w; c.height = o.h;
   const g = c.getContext("2d");
+  if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, o.w, o.h); }
+  if (o.stripe) { g.fillStyle = o.stripe; g.fillRect(0, o.h - o.h * 0.14, o.w, o.h * 0.14); }
   g.fillStyle = o.color;
   g.font = o.font;
   g.textAlign = "center";
@@ -742,13 +776,15 @@ function scTextTexture(text, opts) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  t.userData.aspect = o.h / o.w;
   return t;
 }
 function scFloorText(text, x, y, z, w, opts) {
   const THREE = scWorld.THREE;
   const tex = scTextTexture(text, opts);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * tex.userData.aspect), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.rotation.order = "YXZ";
+  m.rotation.set(-Math.PI / 2, (opts && opts.yaw) || 0, 0);
   m.position.set(x, y, z);
   m.renderOrder = 1;
   scWorld.scene.add(m);
@@ -772,63 +808,513 @@ function scSkyTexture(THREE, env) {
   return t;
 }
 
+/* ---------- The AOM site: ground, Route 50, paths, zones, buildings, motor racks, trees ----------
+   Static pieces are merged by material so the whole site is a handful of draw calls. */
+function scRand(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+function scStripeTex(opts) {
+  const THREE = scWorld.THREE;
+  const o = Object.assign({ base: "#AEB4B9", dark: "rgba(0,0,0,0.16)", light: "rgba(255,255,255,0.18)", n: 16, horiz: false, rust: 0 }, opts || {});
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = o.base; g.fillRect(0, 0, 128, 128);
+  const step = 128 / o.n;
+  for (let i = 0; i < o.n; i++) {
+    g.fillStyle = o.dark;
+    if (o.horiz) g.fillRect(0, i * step, 128, step * 0.32); else g.fillRect(i * step, 0, step * 0.32, 128);
+    g.fillStyle = o.light;
+    if (o.horiz) g.fillRect(0, i * step + step * 0.5, 128, step * 0.18); else g.fillRect(i * step + step * 0.5, 0, step * 0.18, 128);
+  }
+  if (o.rust) {
+    const r = scRand(o.rust);
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = `rgba(${120 + r() * 40 | 0},${62 + r() * 20 | 0},${30 + r() * 12 | 0},${0.18 + r() * 0.25})`;
+      const x = r() * 128, y = r() * 128;
+      if (o.horiz) g.fillRect(x, y, 8 + r() * 30, 2 + r() * 5); else g.fillRect(x, y, 2 + r() * 5, 8 + r() * 30);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+function scTexMat(name, texOpts, extra, repeat) {
+  const w = scWorld;
+  if (!w.mats[name]) {
+    const t = scStripeTex(texOpts);
+    if (repeat) t.repeat.set(repeat[0], repeat[1]);
+    w.mats[name] = new w.THREE.MeshStandardMaterial(Object.assign({ map: t, roughness: 0.7, metalness: 0.15 }, extra || {}));
+  }
+  return w.mats[name];
+}
+/* flat ribbon along a path of [x, z] points (curved when smooth) */
+function scRibbonGeo(pts, width, y, smooth, closed) {
+  const THREE = scWorld.THREE;
+  let p = pts.map(q => new THREE.Vector2(q[0], q[1]));
+  if (smooth) {
+    const curve = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(q[0], 0, q[1])), false, "centripetal");
+    p = curve.getSpacedPoints(Math.max(8, pts.length * 14)).map(v => new THREE.Vector2(v.x, v.z));
+  }
+  if (closed) p = p.concat([p[0], p[1]]);
+  const pos = [], nor = [], uv = [], idx = [];
+  const h = width / 2;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)];
+    let dx = b.x - a.x, dz = b.y - a.y;
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const nx = -dz, nz = dx;
+    pos.push(p[i].x + nx * h, y, p[i].y + nz * h, p[i].x - nx * h, y, p[i].y - nz * h);
+    nor.push(0, 1, 0, 0, 1, 0);
+    uv.push(0, i, 1, i);
+    if (i < p.length - 1) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+function scRectGeo(x0, z0, x1, z1, y) {
+  const g = new scWorld.THREE.PlaneGeometry(x1 - x0, z1 - z0);
+  g.rotateX(-Math.PI / 2);
+  g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+  return g;
+}
+/* gable roof prism: width across the ridge (W), length along it (L), rise R; ridge along local Z */
+function scGableGeo(W, L, R) {
+  const THREE = scWorld.THREE;
+  const sh = new THREE.Shape();
+  sh.moveTo(-W / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(0, R); sh.lineTo(-W / 2, 0);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false });
+  g.translate(0, 0, -L / 2);
+  return g;
+}
+/* one building: box walls + gable (or flat) roof. b = { x0, x1, z0, z1, h, rise, ridge: "x"|"z", wall, roof, yaw } */
+function scBuilding(add, b) {
+  const THREE = scWorld.THREE;
+  const W = b.x1 - b.x0, D = b.z1 - b.z0;
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const m = new THREE.Matrix4().makeRotationY(b.yaw || 0).setPosition(cx, 0, cz);
+  const walls = new THREE.BoxGeometry(W, b.h, D);
+  walls.translate(0, b.h / 2, 0);
+  add(walls.applyMatrix4(m), b.wall, true);
+  if (b.trim) {
+    const t = new THREE.BoxGeometry(W + 0.06, 0.35, D + 0.06);
+    t.translate(0, b.h - 0.3, 0);
+    add(t.applyMatrix4(m), b.trim, true);
+  }
+  const ov = 0.35;
+  let roof;
+  if (b.rise) {
+    const alongZ = b.ridge !== "x";
+    roof = scGableGeo((alongZ ? W : D) + ov * 2, (alongZ ? D : W) + ov * 2, b.rise);
+    if (!alongZ) roof.rotateY(Math.PI / 2);
+    roof.translate(0, b.h, 0);
+  } else {
+    roof = new THREE.BoxGeometry(W + ov * 2, 0.22, D + ov * 2);
+    roof.translate(0, b.h + 0.11, 0);
+  }
+  add(roof.applyMatrix4(m), b.roof, true);
+}
+/* box trailer: body on wheels, landing legs at the front */
+function scBoxTrailer(add, x, z, yaw, bodyMat) {
+  const THREE = scWorld.THREE;
+  const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z);
+  const body = new THREE.BoxGeometry(2.6, 2.75, 14.6);
+  body.translate(0, 1.25 + 1.375, 0);
+  add(body.applyMatrix4(m), bodyMat, true);
+  const dark = scMat("trailerDark", "#24282E", { metalness: 0.3, roughness: 0.6 });
+  const frame = new THREE.BoxGeometry(2.3, 0.3, 14.2);
+  frame.translate(0, 1.1, 0);
+  add(frame.applyMatrix4(m), dark, true);
+  [-5.4, -6.7].forEach(zz => {
+    const wh = new THREE.CylinderGeometry(0.5, 0.5, 2.45, 10);
+    wh.rotateZ(Math.PI / 2); wh.translate(0, 0.5, zz);
+    add(wh.applyMatrix4(m), scMat("tire", "#1C1F24"), true);
+  });
+  [-1, 1].forEach(sd => {
+    const leg = new THREE.BoxGeometry(0.16, 1.15, 0.16);
+    leg.translate(sd * 0.9, 0.58, 4.6);
+    add(leg.applyMatrix4(m), dark, true);
+  });
+}
+/* Quonset (round roof) building, axis along Z */
+function scQuonset(add, x, z, r, len, mat, endMat) {
+  const THREE = scWorld.THREE;
+  const shell = new THREE.CylinderGeometry(r, r, len, 28, 1, true, Math.PI / 2, Math.PI);
+  shell.rotateX(Math.PI / 2);
+  shell.translate(x, 0, z);
+  add(shell, mat, true);
+  [-1, 1].forEach(sd => {
+    const end = new THREE.CircleGeometry(r, 28, 0, Math.PI);
+    if (sd > 0) end.rotateY(Math.PI);
+    end.translate(x, 0, z + sd * len / 2 * -1);
+    add(end, endMat, true);
+  });
+}
+
 function scBuildGround() {
   const w = scWorld, THREE = w.THREE, scene = w.scene;
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), scMat("grass", "#86A06E"));
+  const buckets = new Map();
+  const add = (geo, mat, cast) => {
+    const k = mat.uuid + (cast ? "c" : "r");
+    if (!buckets.has(k)) buckets.set(k, { mat, cast, geos: [] });
+    let g = geo.index ? geo.toNonIndexed() : geo;
+    g.clearGroups && g.clearGroups();
+    ["position", "normal", "uv"].forEach(n => { if (!g.attributes[n] && n === "uv") g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); });
+    Object.keys(g.attributes).forEach(n => { if (!["position", "normal", "uv"].includes(n)) g.deleteAttribute(n); });
+    buckets.get(k).geos.push(g);
+  };
+  // grass everywhere, then the gravel/dirt lot, then grass patches inside the lot
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), scMat("grass", "#7E9B61"));
   grass.rotation.x = -Math.PI / 2;
-  grass.position.y = -0.02;
+  grass.position.set(SC_SITE.cx, -0.05, SC_SITE.cz);
   grass.receiveShadow = true;
   scene.add(grass);
-  const lot = new THREE.Mesh(new THREE.PlaneGeometry(SC_LOT.x1 - SC_LOT.x0, SC_LOT.z1 - SC_LOT.z0), scMat("asphalt", "#666C74"));
-  lot.rotation.x = -Math.PI / 2;
-  lot.position.set((SC_LOT.x0 + SC_LOT.x1) / 2, 0.0, (SC_LOT.z0 + SC_LOT.z1) / 2);
-  lot.receiveShadow = true;
-  scene.add(lot);
-  // water along the back edge — the shop sits by the creek
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 60), scMat("water", "#4E86B5", { roughness: 0.35, metalness: 0.1 }));
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(0, -0.01, -48);
-  scene.add(water);
-  // spot lines
-  const lineMat = new THREE.MeshBasicMaterial({ color: "#F4F6F8" });
-  const lineGeoX = new THREE.PlaneGeometry(3.6, 0.1);
-  const lineGeoZ = new THREE.PlaneGeometry(0.1, 9);
-  SC_YARD.concat(SC_STANDS).forEach(s => {
-    const len = s.kind === "stand" ? 8.5 : 9;
-    [[-1.8, 0], [1.8, 0]].forEach(([dx]) => {
-      const l = new THREE.Mesh(lineGeoZ, lineMat);
-      l.rotation.x = -Math.PI / 2;
-      l.position.set(s.x + dx, 0.015, s.z);
-      l.scale.z = len / 9;
-      scene.add(l);
-    });
-    const back = new THREE.Mesh(lineGeoX, lineMat);
-    back.rotation.x = -Math.PI / 2;
-    back.position.set(s.x, 0.015, s.z - len / 2);
-    scene.add(back);
+  const gravel = scMat("gravel", "#A39A86", { roughness: 0.95 });
+  const patch = scMat("grassPatch", "#7A9860", { roughness: 0.95 });
+  add(scRectGeo(SC_SITE.x0, SC_SITE.z0, SC_SITE.x1, SC_SITE.z1, 0), gravel);
+  [[72, 2, 122, 22], [70, 22, 97, 41], [12, 143, 35, 172], [49, 167, 64, 172], [12, 2, 13.5, 143]].forEach(r => add(scRectGeo(r[0], r[1], r[2], r[3], 0.012), patch));
+  // US Route 50: two lanes each way with a grass median
+  const roadMat = (name) => {
+    if (!w.mats[name]) {
+      const c = document.createElement("canvas"); c.width = 128; c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#4C5258"; g.fillRect(0, 0, 128, 256);
+      g.fillStyle = "#F4F4F0"; g.fillRect(3, 0, 4, 256); g.fillRect(121, 0, 4, 256);
+      g.fillRect(62, 0, 4, 96);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 600 / 12); t.anisotropy = 4;
+      w.mats[name] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
+    }
+    return w.mats[name];
+  };
+  [[1.5, 9.5], [-18, -10]].forEach(([a, b]) => {
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 600), roadMat("road"));
+    r.rotation.x = -Math.PI / 2;
+    r.position.set((a + b) / 2, 0.01, 80);
+    r.receiveShadow = true;
+    scene.add(r);
   });
-  scFloorText("YARD", 0, 0.02, 32.6, 8, { color: "rgba(255,255,255,0.55)" });
-  // AOM storage area: a blue band line and painted name
-  const band = new THREE.Mesh(new THREE.PlaneGeometry(SC_LOT.x1 - SC_LOT.x0 - 2, 0.35), new THREE.MeshBasicMaterial({ color: "#2F6FD6" }));
-  band.rotation.x = -Math.PI / 2;
-  band.position.set(0, 0.012, 35.6);
-  scene.add(band);
-  scFloorText("AOM STORAGE", 0, 0.02, 37.4, 14, { color: "rgba(120,170,255,0.85)" });
-  // small parts shed for the kit parts
-  const shed = new THREE.Group();
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.6, 3.2), scMat("shed", "#E6E2D6"));
-  wall.position.y = 1.3; wall.castShadow = true; wall.receiveShadow = true;
-  const roofm = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 3.6), scMat("shedroof", "#1D3F73", { metalness: 0.3 }));
-  roofm.position.y = 2.7; roofm.castShadow = true;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.1, 0.06), scMat("sheddoor", "#1D3F73"));
-  door.position.set(-1.2, 1.05, 1.62);
-  shed.add(wall, roofm, door);
-  shed.position.set(20.2, 0, 46.6);
-  scene.add(shed);
-  scFloorText("PARTS", 20.2, 0.02, 49.0, 3.2, { color: "rgba(255,255,255,0.6)" });
-  scFloorText("STANDS", -14.5, 0.02, 12, 7, { color: "rgba(255,255,255,0.6)" });
-  scFloorText("STAND", 14.5, 0.02, 3, 5.5, { color: "rgba(255,255,255,0.6)" });
-  SC_BAYS.forEach(b => scFloorText(b.label.toUpperCase(), b.x, 0.14, 5.4, 4, { color: "rgba(11,31,58,0.55)" }));
+  // driveways and entrances (packed dirt)
+  const dirt = scMat("dirt", "#C2AE8A", { roughness: 0.95 });
+  add(scRibbonGeo([[27, 22], [27, 141]], 6, 0.022), dirt);
+  add(scRibbonGeo([[9.5, 31], [27, 31]], 7, 0.024), dirt);
+  add(scRibbonGeo([[9.5, 138], [27, 138]], 7, 0.024), dirt);
+  add(scRibbonGeo([[24, 60], [45, 60], [62, 60.5], [80, 64.5], [93, 70], [99, 80], [102, 100], [104, 125], [106, 146], [101, 160], [86, 166], [66, 166.5]], 6, 0.026, true), dirt);
+  add(scRibbonGeo([[30, 9], [60, 8], [70, 13]], 5, 0.024, true), dirt);
+  // zone outlines in the map colors
+  SC_ZONES.forEach(z => add(scRibbonGeo(z.pts, 0.45, 0.034, false, true), new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.8, depthWrite: false }) ));
+  // customer spot lines (boats bow-to-road) and work stand lines
+  const line = new THREE.MeshBasicMaterial({ color: "#F4F6F8" });
+  SC_YARD.forEach((s, i) => {
+    add(scRectGeo(14, s.z - 2.3, 23.2, s.z - 2.2, 0.04), line);
+    if (i === SC_YARD.length - 1) add(scRectGeo(14, s.z + 2.2, 23.2, s.z + 2.3, 0.04), line);
+  });
+  SC_STANDS.forEach(s => {
+    add(scRectGeo(s.x - 2.6, s.z - 4.4, s.x - 2.5, s.z + 4.4, 0.04), line);
+    add(scRectGeo(s.x + 2.5, s.z - 4.4, s.x + 2.6, s.z + 4.4, 0.04), line);
+  });
+  // customer parking in front of the sales door
+  [100, 104.3, 108.6, 112.9].forEach(z => add(scRectGeo(31.2, z - 0.05, 36.2, z + 0.05, 0.04), line));
+
+  // ---- buildings (soft corrugated look) ----
+  const galv = scTexMat("roofGalv", { base: "#B4BBC0", n: 18, rust: 7 }, { metalness: 0.35, roughness: 0.55 }, [3, 3]);
+  const rusty = scTexMat("roofRust", { base: "#9C8470", n: 18, rust: 11 }, { metalness: 0.2, roughness: 0.75 }, [3, 3]);
+  const darkRoof = scTexMat("roofDark", { base: "#4F5D69", n: 18, rust: 3 }, { metalness: 0.3, roughness: 0.6 }, [3, 3]);
+  const tealRoof = scTexMat("roofTeal", { base: "#41606A", n: 18 }, { metalness: 0.3, roughness: 0.6 }, [3, 3]);
+  const wallCream = scTexMat("wallCream", { base: "#E6E0D0", n: 40, dark: "rgba(0,0,0,0.07)" }, { metalness: 0.05, roughness: 0.8 });
+  const wallGray = scTexMat("wallGray", { base: "#C9CCCB", n: 40, dark: "rgba(0,0,0,0.08)", rust: 5 }, { metalness: 0.15, roughness: 0.75 });
+  const wallWhite = scTexMat("wallWhite", { base: "#F1F1EC", n: 48, dark: "rgba(0,0,0,0.05)" }, { metalness: 0.05, roughness: 0.8 });
+  const navy = scMat("trimNavy", "#1D3F73", { metalness: 0.3 });
+  // 1: the shop model sits here; this is its office end (roof on)
+  scBuilding(add, { x0: 54, x1: 62, z0: 115.2, z1: 130.8, h: 3.6, rise: 1.4, ridge: "z", wall: wallCream, roof: galv, trim: navy });
+  // 2: front office & sales counter
+  scBuilding(add, { x0: 37, x1: 62, z0: 100, z1: 113.8, h: 4.4, rise: 1.8, ridge: "x", wall: wallCream, roof: rusty, trim: navy });
+  // storage buildings
+  scBuilding(add, { x0: 40, x1: 56, z0: 86, z1: 98, h: 3.8, rise: 1.3, ridge: "x", wall: wallGray, roof: rusty });             // north end of the middle row
+  scBuilding(add, { x0: 43, x1: 68, z0: 23, z1: 47, h: 5.6, rise: 3.2, ridge: "x", wall: wallGray, roof: galv });              // 12613
+  [70.8, 75.8, 80.8].forEach(x => scBuilding(add, { x0: x - 2.2, x1: x + 2.2, z0: 44, z1: 62, h: 3.1, rise: 0.7, ridge: "z", wall: wallWhite, roof: galv, yaw: -0.18 }));
+  scBuilding(add, { x0: 98, x1: 113, z0: 35, z1: 43.5, h: 4, rise: 1.4, ridge: "x", wall: wallGray, roof: darkRoof });
+  scBuilding(add, { x0: 74.2, x1: 76.6, z0: 98, z1: 114, h: 3, rise: 0, wall: wallWhite, roof: galv });
+  scBuilding(add, { x0: 65, x1: 79, z0: 141.5, z1: 158, h: 4, rise: 1.5, ridge: "z", wall: wallGray, roof: tealRoof });
+  scBuilding(add, { x0: 86, x1: 100, z0: 141.5, z1: 160, h: 4.5, rise: 1.8, ridge: "z", wall: wallWhite, roof: galv });
+  // 12607: the owners' house (not storage) - cream siding, steep brown shingle roof, chimney, porch, door and windows
+  const houseWall = scMat("houseWall", "#EFE3C6", { roughness: 0.9 });
+  const houseRoof = scMat("houseRoof", "#6B4A33", { roughness: 0.9 });
+  scBuilding(add, { x0: 36, x1: 48, z0: 156, z1: 169, h: 3.2, rise: 3.0, ridge: "z", wall: houseWall, roof: houseRoof, trim: scMat("houseTrim", "#FFFFFF", { roughness: 0.8 }) });
+  const chim = new THREE.BoxGeometry(0.9, 2.4, 0.9); chim.translate(44.6, 5.2, 165.5);
+  add(chim, scMat("brick", "#9A4B36", { roughness: 0.9 }), true);
+  const porch = new THREE.BoxGeometry(3.2, 0.18, 1.8); porch.translate(42, 0.35, 154.9);
+  add(porch, scMat("porch", "#B9B1A2", { roughness: 0.9 }), true);
+  const porchRoof = new THREE.BoxGeometry(3.6, 0.12, 2.1); porchRoof.translate(42, 2.55, 154.8);
+  add(porchRoof, houseRoof, true);
+  [-1, 1].forEach(sd => { const post = new THREE.BoxGeometry(0.14, 2.2, 0.14); post.translate(42 + sd * 1.45, 1.4, 154.1); add(post, scMat("houseTrim", "#FFFFFF", { roughness: 0.8 }), true); });
+  const hdoor = new THREE.BoxGeometry(1.0, 2.05, 0.08); hdoor.translate(42, 1.45, 155.95);
+  add(hdoor, scMat("houseDoor", "#1D3F73", { roughness: 0.6 }), true);
+  const winMat = scMat("houseWin", "#9FC6E6", { roughness: 0.25, metalness: 0.2 });
+  [[38.2, 155.95], [45.8, 155.95]].forEach(([x, z]) => { const wn = new THREE.BoxGeometry(1.5, 1.3, 0.08); wn.translate(x, 1.8, z); add(wn, winMat, false); });
+  [158.6, 162.5, 166.4].forEach(z => [-1, 1].forEach(sd => { const wn = new THREE.BoxGeometry(0.08, 1.2, 1.4); wn.translate(sd < 0 ? 35.95 : 48.05, 1.8, z); add(wn, winMat, false); }));
+  // small lawn + path to the south drive
+  add(scRectGeo(33.5, 153.5, 50.5, 171, 0.016), scMat("lawn", "#6F9A52", { roughness: 0.95 }));
+  add(scRectGeo(41.4, 152.2, 42.6, 154.9, 0.03), scMat("walk", "#CFC7B6", { roughness: 0.9 }));
+  // round-roof building
+  scQuonset(add, 86.5, 99.5, 9.5, 26, scTexMat("quonset", { base: "#AEB6BC", n: 22, horiz: true, rust: 13 }, { metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }, [1, 6]), wallGray);
+  // box trailers (storage) on the east side
+  const trWhite = scMat("trailerWhite", "#EDEDE8", { roughness: 0.6 });
+  const trYellow = scMat("trailerYellow", "#D9A52B", { roughness: 0.6 });
+  [[107.5, 47, trWhite], [107.5, 52, trWhite], [107.5, 57, trYellow], [107.5, 62, trWhite]].forEach(([x, z, m]) => scBoxTrailer(add, x, z, Math.PI / 2, m));
+  [[108.3, 76.5], [111.6, 76.5]].forEach(([x, z]) => scBoxTrailer(add, x, z, 0, trWhite));
+  scBoxTrailer(add, 60, 152, 0, trWhite);
+  // a little sales sign on building 2's road side
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: scTextTexture("AMERICAN OUTBOARD MOTORS", { w: 1024, h: 192, font: "bold 84px Arial, sans-serif", color: "#FFFFFF", bg: "#1D3F73", stripe: "#C41E3A" }) }));
+  sign.position.set(36.9, 3.3, 106.9);
+  sign.rotation.y = -Math.PI / 2;
+  scene.add(sign);
+
+  // ---- merge static pieces by material ----
+  const merge = w.lib.BufferGeometryUtils.mergeGeometries;
+  w.siteMeshes = [];
+  buckets.forEach(bk => {
+    const geo = merge(bk.geos, false);
+    bk.geos.forEach(g => g.dispose());
+    if (!geo) return;
+    const mesh = new THREE.Mesh(geo, bk.mat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = !!bk.cast;
+    if (bk.mat.transparent) mesh.renderOrder = 1;
+    scene.add(mesh);
+    w.siteMeshes.push(mesh);
+  });
+
+  scBuildMotorYard();
+  scBuildTrees();
+
+  // painted zone names + spot words
+  const soft = { color: "rgba(255,255,255,0.6)" };
+  scFloorText("C · CUSTOMER BOATS", 27, 0.05, 84, 30, { color: "rgba(255,236,214,0.75)", yaw: Math.PI / 2 });
+  scFloorText("S · AOM STORAGE", 36.5, 0.05, 53, 13, { color: "rgba(255,244,200,0.8)" });
+  scFloorText("M · MOTORS", 82.6, 0.05, 151, 14, { color: "rgba(214,255,220,0.75)", yaw: Math.PI / 2 });
+  scFloorText("PARKING", 33.7, 0.05, 98.6, 4.6, soft);
+  scFloorText("WORK STANDS", 47.5, 0.05, 152.2, 10, soft);
+  // soft building labels (no taps; they hide when crowded)
+  w.siteLabels = [
+    { text: "1 · Work shop & office", x: 50, y: 0.3, z: 133.2, cls: "main" },
+    { text: "2 · Front office & sales", x: 49.5, y: 7.5, z: 106, cls: "main" },
+    { text: "Storage · 12613", x: 55.5, y: 10, z: 35 },
+    { text: "Storage", x: 48, y: 6.5, z: 92 },
+    { text: "Storage sheds", x: 76, y: 5, z: 53 },
+    { text: "Storage (round roof)", x: 86.5, y: 11, z: 99.5 },
+    { text: "Box trailers · storage", x: 108, y: 6, z: 54.5 },
+    { text: "Storage", x: 105.5, y: 6, z: 39 },
+    { text: "Storage", x: 72, y: 6.5, z: 149.5 },
+    { text: "Storage", x: 93, y: 7, z: 150.5 },
+    { text: "Owners' house (12607)", x: 42, y: 6.4, z: 162.5, cls: "house" },
+    { text: "US Route 50", x: 5.5, y: 0.5, z: 96 },
+    { text: "North entrance", x: 17, y: 0.4, z: 31, cls: "entry" },
+    { text: "South entrance", x: 17, y: 0.4, z: 138, cls: "entry" },
+    { text: "Future bay (2027)", x: (SC_FUTURE_BAY.x0 + SC_FUTURE_BAY.x1) / 2, y: 1.2, z: (SC_FUTURE_BAY.z0 + SC_FUTURE_BAY.z1) / 2, cls: "future" }
+  ];
+}
+
+/* Zone M: rows of rust-red steel racks full of outboards. All instanced: 1 draw call each for
+   uprights, beams, motor cowls and motor legs, plus loose motors lying around. */
+function scBuildMotorYard() {
+  const w = scWorld, THREE = w.THREE;
+  const rnd = scRand(909);
+  const bays = [];   // [x, z, alongX]
+  const row = (x0, z, n) => { for (let i = 0; i < n; i++) bays.push([x0 + 1.2 + i * 2.4, z]); };
+  for (let k = 0; k < 7; k++) row(64.5, 116.5 + k * 3.2, 13);        // south of the round-roof building
+  for (let k = 0; k < 7; k++) row(63.6, 91.6 + k * 3.2, 4);          // between building 2 and the round roof
+  for (let k = 0; k < 24; k++) row(110, 89.5 + k * 3.25, 5);         // east of the drive
+  const H = 2.6, levels = [1.15, 2.35];
+  const rack = scMat("rackRust", "#8E3B22", { metalness: 0.45, roughness: 0.55 });
+  const upGeo = new THREE.BoxGeometry(0.09, H, 0.09); upGeo.translate(0, H / 2, 0);
+  const beamGeo = new THREE.BoxGeometry(2.4, 0.09, 0.09);
+  const ups = new THREE.InstancedMesh(upGeo, rack, bays.length * 2 + 30);
+  const beams = new THREE.InstancedMesh(beamGeo, rack, bays.length * levels.length * 2);
+  const m = new THREE.Matrix4();
+  let u = 0, b = 0;
+  const rowEnds = {};
+  bays.forEach(([x, z]) => {
+    [-0.45, 0.45].forEach(dz => { m.makeTranslation(x - 1.2, 0, z + dz); ups.setMatrixAt(u++, m); });
+    const key = z.toFixed(2);
+    rowEnds[key] = Math.max(rowEnds[key] || -1e9, x + 1.2);
+    levels.forEach(h => [-0.45, 0.45].forEach(dz => { m.makeTranslation(x, h, z + dz); beams.setMatrixAt(b++, m); }));
+  });
+  Object.keys(rowEnds).forEach(k => {
+    if (u + 2 > ups.count) return;
+    [-0.45, 0.45].forEach(dz => { m.makeTranslation(rowEnds[k], 0, +k + dz); ups.setMatrixAt(u++, m); });
+  });
+  ups.count = u; beams.count = b;
+  // motor shape: cowl + midsection + lower unit with a cav plate (one merged geometry)
+  const parts = [
+    [0.44, 0.52, 0.6, 0, 0.26, 0.04],
+    [0.24, 0.5, 0.3, 0, -0.25, -0.05],
+    [0.14, 0.42, 0.34, 0, -0.71, -0.02],
+    [0.34, 0.03, 0.48, 0, -0.52, 0.02],
+    [0.1, 0.16, 0.06, 0, -0.84, 0.17]
+  ].map(([sx, sy, sz, x, y, z]) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(x, y, z); return g; });
+  const motorGeo = w.lib.BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach(g => g.dispose());
+  const palette = ["#F1F0EA", "#1E1F22", "#2C2E33", "#9BA2A8", "#2A4D8F", "#3366AA", "#D8D3C2", "#5D6E5A", "#B33A2C", "#C8CBCE", "#0F2C55", "#E7E2CF"].map(c => new THREE.Color(c));
+  const loose = [];
+  const scatter = (x0, z0, x1, z1, n) => { for (let i = 0; i < n; i++) loose.push([x0 + rnd() * (x1 - x0), z0 + rnd() * (z1 - z0)]); };
+  scatter(80.2, 142, 85.4, 162, 70);
+  scatter(62, 142, 64.4, 158, 30);
+  scatter(64, 160.5, 100, 165, 90);
+  scatter(97, 114, 100.5, 140, 50);
+  scatter(110, 167, 122, 170.5, 50);
+  const perBay = 4;
+  const motors = new THREE.InstancedMesh(motorGeo, scMat("motorCowl", "#FFFFFF", { roughness: 0.45, metalness: 0.2 }), bays.length * levels.length * perBay + loose.length);
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  let n = 0;
+  bays.forEach(([x, z]) => {
+    levels.forEach(h => {
+      for (let i = 0; i < perBay; i++) {
+        if (rnd() < 0.1) continue;
+        const s = 0.75 + rnd() * 0.6;
+        e.set(0, (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * 0.3, 0);
+        q.setFromEuler(e);
+        sc.set(s, s, s);
+        p.set(x - 0.9 + i * 0.6, h + 0.05 + 0.05 * s, z + (rnd() - 0.5) * 0.15);
+        m.compose(p, q, sc);
+        motors.setMatrixAt(n, m);
+        motors.setColorAt(n, palette[(rnd() * palette.length) | 0]);
+        n++;
+      }
+    });
+  });
+  loose.forEach(([x, z]) => {
+    const s = 0.7 + rnd() * 0.7;
+    e.set(rnd() < 0.6 ? Math.PI / 2 : 0, rnd() * Math.PI * 2, 0, "YXZ");
+    q.setFromEuler(e);
+    sc.set(s, s, s);
+    p.set(x, e.x ? 0.24 * s : 0.95 * s, z);
+    m.compose(p, q, sc);
+    motors.setMatrixAt(n, m);
+    motors.setColorAt(n, palette[(rnd() * palette.length) | 0]);
+    n++;
+  });
+  motors.count = n;
+  [ups, beams, motors].forEach(im => { im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); w.scene.add(im); });
+  if (motors.instanceColor) motors.instanceColor.needsUpdate = true;
+  w.motorYard = { bays: bays.length, motors: n, racks: ups, beams, cowls: motors };
+}
+
+/* tree line around the lot */
+function scBuildTrees() {
+  const w = scWorld, THREE = w.THREE;
+  const rnd = scRand(99);
+  const spots = [];
+  for (let x = 14; x < 130; x += 5 + rnd() * 3) spots.push([x, -6 - rnd() * 8]);
+  for (let z = -6; z < 180; z += 5 + rnd() * 3) spots.push([128 + rnd() * 8, z]);
+  for (let x = 66; x < 130; x += 6 + rnd() * 4) spots.push([x, 177 + rnd() * 6]);
+  for (let x = 14; x < 34; x += 6 + rnd() * 4) spots.push([x, 177 + rnd() * 6]);
+  spots.push([92, 6], [100, 12], [116, 10], [84, 28]);
+  const crown = new THREE.ConeGeometry(2.6, 7, 7); crown.translate(0, 5.2, 0);
+  const trunk = new THREE.CylinderGeometry(0.22, 0.3, 1.9, 6); trunk.translate(0, 0.95, 0);
+  const tc = new THREE.InstancedMesh(crown, scMat("treeTop", "#FFFFFF", { roughness: 0.9 }), spots.length);
+  const tt = new THREE.InstancedMesh(trunk, scMat("treeTrunk", "#5A4632", { roughness: 0.9 }), spots.length);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  spots.forEach(([x, z], i) => {
+    const s = 0.8 + rnd() * 0.7;
+    m.makeScale(s, s * (0.9 + rnd() * 0.5), s).setPosition(x, 0, z);
+    tc.setMatrixAt(i, m); tt.setMatrixAt(i, m);
+    tc.setColorAt(i, col.setHSL(0.27 + rnd() * 0.06, 0.38, 0.24 + rnd() * 0.08));
+  });
+  [tc, tt].forEach(im => { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); w.scene.add(im); });
+}
+
+/* Building 1 inside: packed full of stored motors, parts, crates and shelves (no room to work today).
+   One area by the west door stays empty and is outlined: "Future bay (2027)". Nothing is ever placed inside. */
+function scBuildShopStorage() {
+  const w = scWorld;
+  if (!w || w.shopStorage) return;
+  const THREE = w.THREE;
+  const rnd = scRand(2027);
+  const grp = new THREE.Group();
+  grp.name = "shop_packed_storage";
+  const inner = { x0: 39.7, x1: 53.3, z0: 115.3, z1: 130.7 };
+  const fb = SC_FUTURE_BAY;
+  const inFuture = (x, z, m) => x > fb.x0 - m && x < fb.x1 + m && z > fb.z0 - m && z < fb.z1 + m;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+  const put = (im, i, x, y, z, sx, sy, sz, ry) => { e.set(0, ry || 0, 0); q.setFromEuler(e); sv.set(sx, sy, sz); pv.set(x, y, z); m4.compose(pv, q, sv); im.setMatrixAt(i, m4); };
+
+  // shelves along the east, north and south walls
+  const shelves = [];
+  for (let z = inner.z0 + 1.6; z < inner.z1 - 1.2; z += 2.6) shelves.push({ x: inner.x1 - 0.55, z, ry: Math.PI / 2 });
+  for (let x = inner.x0 + 1.4; x < inner.x1 - 1.6; x += 2.6) { shelves.push({ x, z: inner.z0 + 0.5, ry: 0 }); shelves.push({ x, z: inner.z1 - 0.5, ry: 0 }); }
+  const frameGeo = (() => {
+    const ps = [];
+    [[-1.2, 1.1], [1.2, 1.1], [-1.2, -1.1], [1.2, -1.1]].forEach(([x, z]) => { const g = new THREE.BoxGeometry(0.07, 2.3, 0.07); g.translate(x, 1.15, z * 0.36); ps.push(g); });
+    [0.25, 1.05, 1.85].forEach(y => { const g = new THREE.BoxGeometry(2.5, 0.05, 0.85); g.translate(0, y, 0); ps.push(g); });
+    return w.lib.BufferGeometryUtils.mergeGeometries(ps, false);
+  })();
+  const shelf = new THREE.InstancedMesh(frameGeo, scMat("shelfSteel", "#5C6670", { metalness: 0.4, roughness: 0.6 }), shelves.length);
+  shelves.forEach((sh, i) => put(shelf, i, sh.x, 0.12, sh.z, 1, 1, 1, sh.ry));
+
+  // things on the shelves: crates, boxes, motors
+  const shelfItems = [];
+  shelves.forEach(sh => {
+    [0.28, 1.08, 1.88].forEach(y => {
+      for (let k = -1; k <= 1; k++) {
+        if (rnd() < 0.18) continue;
+        const along = k * 0.8 + (rnd() - 0.5) * 0.1;
+        const x = sh.ry ? sh.x : sh.x + along, z = sh.ry ? sh.z + along : sh.z;
+        shelfItems.push({ x, y: 0.12 + y, z, kind: rnd() < 0.4 ? "motor" : "box", s: 0.75 + rnd() * 0.35, ry: sh.ry + (rnd() - 0.5) * 0.3 });
+      }
+    });
+  });
+  // things on the floor, packed in loose rows, keeping the future bay clear
+  const floorItems = [];
+  for (let z = inner.z0 + 1.7; z < inner.z1 - 1.5; z += 1.25) {
+    for (let x = inner.x0 + 1.0; x < inner.x1 - 1.5; x += 1.2) {
+      const px = x + (rnd() - 0.5) * 0.25, pz = z + (rnd() - 0.5) * 0.25;
+      if (inFuture(px, pz, 0.55)) continue;
+      if (rnd() < 0.12) continue;
+      floorItems.push({ x: px, y: 0.12, z: pz, kind: rnd() < 0.45 ? "motor" : (rnd() < 0.5 ? "crate" : "box"), s: 0.8 + rnd() * 0.45, ry: (rnd() - 0.5) * 0.8 });
+    }
+  }
+  const all = shelfItems.concat(floorItems);
+  const boxGeo = new THREE.BoxGeometry(0.8, 0.6, 0.65);
+  const boxes = new THREE.InstancedMesh(boxGeo, scMat("storedBox", "#FFFFFF", { roughness: 0.85 }), all.length);
+  const boxCols = ["#B58A55", "#C9A36B", "#8E6B45", "#3F6FA8", "#A33A2E", "#D8D2C0", "#5E7A55"].map(c => new THREE.Color(c));
+  // stored motor: cowl, mid section, lower unit (one small merged shape)
+  const mp = [[0.4, 0.46, 0.52, 0, 0.95, 0.02], [0.22, 0.46, 0.28, 0, 0.49, -0.04], [0.13, 0.34, 0.3, 0, 0.1, -0.02]].map(([sx, sy, sz, x, y, z]) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(x, y, z); return g; });
+  const motorGeo = w.lib.BufferGeometryUtils.mergeGeometries(mp, false);
+  mp.forEach(g => g.dispose());
+  const motors = new THREE.InstancedMesh(motorGeo, scMat("storedMotor", "#FFFFFF", { roughness: 0.5, metalness: 0.2 }), all.length);
+  const motorCols = ["#F1F0EA", "#1E1F22", "#9BA2A8", "#2A4D8F", "#D8D3C2", "#B33A2C", "#C8CBCE"].map(c => new THREE.Color(c));
+  let nb = 0, nm = 0;
+  all.forEach(it => {
+    if (it.kind === "motor") { put(motors, nm, it.x, it.y, it.z, it.s, it.s, it.s, it.ry); motors.setColorAt(nm, motorCols[(rnd() * motorCols.length) | 0]); nm++; }
+    else { const big = it.kind === "crate" ? 1.25 : 1; put(boxes, nb, it.x, it.y + 0.3 * big, it.z, big * it.s, big, big * it.s, it.ry); boxes.setColorAt(nb, boxCols[(rnd() * boxCols.length) | 0]); nb++; }
+  });
+  boxes.count = nb; motors.count = nm;
+  [shelf, boxes, motors].forEach(im => { im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); grp.add(im); });
+
+  // future bay: empty outlined spot with a light blue floor and a red-white-blue border
+  const fw = fb.x1 - fb.x0, fl = fb.z1 - fb.z0, fcx = (fb.x0 + fb.x1) / 2, fcz = (fb.z0 + fb.z1) / 2;
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(fw, fl), new THREE.MeshBasicMaterial({ color: "#BFD6FF", transparent: true, opacity: 0.55, depthWrite: false }));
+  pad.rotation.x = -Math.PI / 2; pad.position.set(fcx, 0.135, fcz); pad.renderOrder = 2;
+  grp.add(pad);
+  const border = [[fb.x0, fb.z0, fw, 0.18], [fb.x0, fb.z1, fw, 0.18], [fb.x0, fb.z0, 0.18, fl], [fb.x1, fb.z0, 0.18, fl]];
+  border.forEach(([x, z, bw, bl], i) => {
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.18, bl + 0.18), new THREE.MeshBasicMaterial({ color: i % 2 ? "#C41E3A" : "#1D4E89" }));
+    b.rotation.x = -Math.PI / 2;
+    b.position.set(x + (bw === fw ? fw / 2 : 0), 0.14, z + (bl === fl ? fl / 2 : 0));
+    b.renderOrder = 3;
+    grp.add(b);
+  });
+  grp.userData.futureBay = { x: fcx, z: fcz };
+  w.scene.add(grp);
+  w.shopStorage = { group: grp, items: nb + nm, shelves: shelves.length };
 }
 
 function scLoadShop(lib, token) {
@@ -845,7 +1331,7 @@ function scLoadShop(lib, token) {
           o.receiveShadow = true;
         }
       });
-      // Dollhouse cutaway: no roof or hoist, and walls are cut at 3 m so the bays show from above
+      // Roof off so the packed-full shop and the future bay spot show from above (no working bays inside today)
       ["building_roof", "shop_overhead_hoist", "bay_1_door_open"].forEach(n => { const o = root.getObjectByName(n); if (o) o.visible = false; });
       const cut = [new w.THREE.Plane(new w.THREE.Vector3(0, -1, 0), 3.0)];
       root.traverse(o => {
@@ -853,17 +1339,22 @@ function scLoadShop(lib, token) {
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.clippingPlanes = cut; m.clipShadows = true; m.side = w.THREE.DoubleSide; });
       });
       root.getObjectByName("building_slab") && (root.getObjectByName("building_slab").castShadow = false);
+      // building 1 on the real site: doors face the road (west)
+      root.rotation.y = SC_SHOP.yaw;
+      root.position.set(SC_SHOP.x, 0, SC_SHOP.z);
       w.scene.add(root);
       w.shop = root;
+      scBuildShopStorage();
       resolve();
     }, undefined, () => {
       // fallback: a plain slab and walls so the page still works
       if (token !== scWorldToken || !scWorld) return resolve();
       const THREE = w.THREE;
       const slab = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.12, 16.8), scMat("slab", "#B9BDC2"));
-      slab.position.set(0, 0.06, 1);
+      slab.position.set(SC_SHOP.x - 1, 0.06, SC_SHOP.z);
       slab.receiveShadow = true;
       w.scene.add(slab);
+      scBuildShopStorage();
       resolve();
     });
   });
@@ -957,6 +1448,7 @@ function scMakeBoat(g) {
   const holder = new THREE.Group();
   holder.add(grp);
   holder.position.set(g.spot.x, g.spot.y, g.spot.z);
+  holder.rotation.y = g.spot.yaw || 0;
   holder.userData.key = g.key;
   holder.userData.height = H + 1.4;
   holder.userData.length = L;
@@ -965,8 +1457,9 @@ function scMakeBoat(g) {
   const tech = scGroupTech(g);
   const padMat = new THREE.MeshBasicMaterial({ color: scTechColor(tech), transparent: true, opacity: 0.38, depthWrite: false });
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(B + 0.9, L + 1.4), padMat);
-  pad.rotation.x = -Math.PI / 2;
-  pad.position.set(g.spot.x, (g.spot.kind === "bay" ? 0.13 : 0.02) + 0.005, g.spot.z);
+  pad.rotation.order = "YXZ";
+  pad.rotation.set(-Math.PI / 2, g.spot.yaw || 0, 0);
+  pad.position.set(g.spot.x, (g.spot.kind === "bay" ? 0.13 : 0.05) + 0.005, g.spot.z);
   pad.renderOrder = 2;
   pad.userData.key = g.key;
   w.boatRoot.add(pad);
@@ -1016,16 +1509,54 @@ function scHighlight() {
   scRequestRender();
 }
 
-function scResetView(silent) {
-  const w = scWorld;
-  if (!w) return;
+/* camera for a preset: fit the area on screen from the preset's angle */
+function scViewPose(name) {
+  const w = scWorld, THREE = w.THREE;
+  const v = SC_VIEWS[name] || SC_VIEWS.shop;
   const phone = scIsPhone();
-  // looking from the yard toward the open bay doors
-  if (phone) { w.camera.position.set(6, 36, 38); w.controls.target.set(-4, 0, 8); }
-  else { w.camera.position.set(16, 25, 36); w.controls.target.set(-1, 0, 6); }
-  w.controls.update();
-  scState.view = "shop";
+  const aspect = w.camera.aspect || 1;
+  const portrait = aspect < 1.15;
+  const elev = THREE.MathUtils.degToRad(portrait ? v.elev : v.dElev);
+  const az = THREE.MathUtils.degToRad(portrait ? v.azim : v.dAzim);
+  const ca = Math.abs(Math.cos(az)), sa = Math.abs(Math.sin(az));
+  const hx = v.hx * ca + v.hz * sa, hz = v.hx * sa + v.hz * ca;
+  const tv = Math.tan(THREE.MathUtils.degToRad(w.camera.fov) / 2), th = tv * aspect;
+  const dist = Math.max(hx / th, hz * Math.sin(elev) / tv + hz * Math.cos(elev) * 0.35) * (phone ? 1.04 : 1.02);
+  const tgt = new THREE.Vector3(v.c[0], 0, v.c[1]);
+  const dir = new THREE.Vector3(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev));
+  return { pos: tgt.clone().addScaledVector(dir, dist), tgt };
+}
+function scGoView(name, silent) {
+  const w = scWorld;
+  scState.view = name;
   scState.focusKey = null;
+  if (!w) return;
+  const pose = scViewPose(name);
+  if (silent) {
+    w.camera.position.copy(pose.pos);
+    w.controls.target.copy(pose.tgt);
+    w.controls.update();
+    return;
+  }
+  scFlyTo(pose.pos, pose.tgt, 650);
+}
+function scPickView(name) {
+  scState.legend = false;
+  if (name === "storage" && !scStorageOn()) { scState.storage = true; try { localStorage.setItem("aom_shopchex_storage", "1"); } catch (e) {} scApplyStorage(); }
+  scRenderUI();
+  scGoView(name);
+}
+/* triangles + draw calls for the last frame (shadow pass included) */
+function scPerf() {
+  const w = scWorld;
+  if (!w) return null;
+  w.renderer.render(w.scene, w.camera);
+  const r = w.renderer.info.render;
+  return { calls: r.calls, triangles: r.triangles, geometries: w.renderer.info.memory.geometries, textures: w.renderer.info.memory.textures, motors: w.motorYard ? w.motorYard.motors : 0, rackBays: w.motorYard ? w.motorYard.bays : 0 };
+}
+function scResetView(silent) {
+  if (!scWorld) return;
+  scGoView("shop", true);
   if (!silent) scRequestRender();
 }
 function scFocusOn(key) {
@@ -1137,6 +1668,21 @@ function scUpdateLabels() {
       const rect = { l: it.x - lw / 2 - 2, r: it.x + lw / 2 + 2, t: it.y - lh - 2, b: it.y + 2 };
       if (it.sel || m === "dot" || !hit(rect)) { placed.push(rect); break; }
     }
+  });
+  // soft building labels: shown only where there is room
+  const top = scLabelTopLimit() + 4;
+  (w.siteLabels || []).forEach((sl, i) => {
+    const el = w.siteEls && w.siteEls[i];
+    if (!el) return;
+    v.set(sl.x, sl.y, sl.z).project(w.camera);
+    const x = (v.x + 1) / 2 * width, y = (1 - v.y) / 2 * height;
+    if (v.z > 1 || x < 0 || x > width || y < top || y > height - 10) { el.style.display = "none"; return; }
+    el.style.display = "";
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+    const lw = el.offsetWidth, lh = el.offsetHeight;
+    const rect = { l: x - lw / 2 - 2, r: x + lw / 2 + 2, t: y - lh / 2 - 2, b: y + lh / 2 + 2 };
+    if (rect.l < 0 || rect.r > width || hit(rect)) { el.style.display = "none"; return; }
+    placed.push(rect);
   });
 }
 
@@ -1373,14 +1919,14 @@ function scAddStorageBoat(m, gltf, spot, jack, blocks) {
   const padW = Math.max(3.4, size[0] + 1.2), padL = len + 1.6;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(padW, padL), new THREE.MeshBasicMaterial({ color: "#2F6FD6", transparent: true, opacity: 0.42, depthWrite: false }));
   pad.rotation.x = -Math.PI / 2;
-  pad.position.set(spot.x, 0.022, spot.z);
+  pad.position.set(spot.x, 0.05, spot.z);
   pad.renderOrder = 2;
   pad.userData.key = key;
   w.storageRoot.add(pad);
   const edge = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-padW / 2, 0, -padL / 2), new THREE.Vector3(padW / 2, 0, -padL / 2), new THREE.Vector3(padW / 2, 0, padL / 2), new THREE.Vector3(-padW / 2, 0, padL / 2)]),
     new THREE.LineBasicMaterial({ color: "#BFD6FF" }));
-  edge.position.set(spot.x, 0.026, spot.z);
+  edge.position.set(spot.x, 0.056, spot.z);
   w.storageRoot.add(edge);
 
   w.storageRoot.add(holder);
@@ -1408,7 +1954,7 @@ function scAddKitPart(k, gltf, jack) {
   holder.position.set(k.x, 0, k.z);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.9), new THREE.MeshBasicMaterial({ color: "#2F6FD6", transparent: true, opacity: 0.42, depthWrite: false }));
   pad.rotation.x = -Math.PI / 2;
-  pad.position.set(k.x, 0.022, k.z);
+  pad.position.set(k.x, 0.05, k.z);
   pad.renderOrder = 2;
   pad.userData.key = key;
   w.storageRoot.add(pad);
@@ -1438,7 +1984,9 @@ function scBuildLabels() {
       <span class="sc-l1">${scEsc(it.model.short)}</span>
       <span class="sc-l2">AOM storage${it.model.kit ? " · kit part" : ""}</span>
     </button>`).join("");
-  host.innerHTML = cust + store;
+  const site = (w.siteLabels || []).map(sl => `<div class="sc-slabel ${sl.cls ? "sc-slabel-" + sl.cls : ""}" data-testid="sc-site-label">${scEsc(sl.text)}</div>`).join("");
+  host.innerHTML = cust + store + site;
+  w.siteEls = Array.from(host.querySelectorAll(".sc-slabel"));
   const all = w.groups.map(g => ({ kind: "cust", g })).concat((scStorageOn() ? w.storageItems : []).map(it => ({ kind: "store", it })));
   w.labelEls = Array.from(host.querySelectorAll(".sc-label"));
   w.labelItems = all;
@@ -1468,26 +2016,8 @@ function scStepModel(n) {
 }
 
 /* ---------- Camera views ---------- */
-function scViewStorage() {
-  const w = scWorld;
-  scState.view = "storage";
-  scState.legend = false;
-  scRenderUI();
-  if (!w) return;
-  const phone = scIsPhone();
-  if (!scStorageOn()) { scState.storage = true; try { localStorage.setItem("aom_shopchex_storage", "1"); } catch (e) {} scApplyStorage(); scRenderUI(); }
-  let pos, tgt;
-  if (phone) { pos = [0, 112, 134]; tgt = [0, 0, 48]; }
-  else if (w.camera.aspect < 1.3) { pos = [0, 32, 100]; tgt = [0, 0, 49]; }
-  else { pos = [0, 31, 96]; tgt = [0, 0, 48]; }
-  scFlyTo(new w.THREE.Vector3(...pos), new w.THREE.Vector3(...tgt), 650);
-}
-function scViewShop() {
-  scState.view = "shop";
-  scState.legend = false;
-  scRenderUI();
-  scResetView();
-}
+function scViewStorage() { scPickView("storage"); }
+function scViewShop() { scPickView("shop"); }
 function scFlyTo(camTo, tgtTo, dur) {
   const w = scWorld;
   if (!w) return;

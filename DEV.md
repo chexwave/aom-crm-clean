@@ -190,3 +190,20 @@ Notes written before the wrapper was built (see the next section for what was do
 - These are not CRM records. Nothing is read from or written to customer or boat data, and customer job boats stay gray placeholders.
 - Lighting: Neutral tone mapping (exposure 1.12), a stronger sun, a fill light, sky-based environment light, and a gradient sky. The fog starts farther out.
 - Screens: `/workspace/aom/screens/shopchex-storage-*.png`.
+
+## ShopChex — the real AOM site (Dec 16, 2026, t152u–t156u)
+- The world now follows Michael's zone map + satellite view. Site meters: +X east, +Z south (north is -Z); US Route 50 runs north-south on the west edge. Scale is a guess (~0.09 m per screenshot pixel).
+- Building 1 (work shop & office) = the 2-bay shop GLB, turned so the bay doors face the road, plus a coded office end. Roof off (cutaway) as before. Building 2 = front office & sales. Every other building is storage (12613, sheds, round-roof building, box trailers, more sheds). House 12607 at the south end.
+- Zones on the ground: C (orange) customer boats & parking strip by the road, S (yellow) AOM storage boats (north row + along the driveway), M (green) motor section.
+- Placement: day jobs → Bay 1, Bay 2, work stands (south of building 1), then zone C. Boats at the shop/yard: In Progress → free bay/stand; waiting/ready/stored → zone C (spot 1 is by the shop). Gray placeholders, tech pads and labels unchanged.
+- AOM storage boats sit in zone S; kit parts sit in zone M by building 2.
+- Zone M: instanced rust-red racks (239 bays) with 2,042 stylized motors (12 cowl colors, 3 sizes) plus loose motors — 3 instanced draw calls.
+- Static site pieces are merged by material (a few draw calls). `scPerf()` returns draw calls + triangles for the current view.
+- Legend has camera presets: Whole yard, Shop, Customer boats, AOM storage, Motor section (`scPickView(name)`, `SC_VIEWS`). ⟲ = Shop. Soft building labels hide when crowded and never block taps.
+- Tests: `tools/crm_shopchex.py` adds `run_site` (zones, placements, labels, presets, perf, screenshots `shopchex-aom-*.png`, side-by-side `shopchex-aom-compare.png`).
+
+## ShopChex — Michael's site corrections (Dec 16, 2026, t157u)
+- Building 1 has no interior workspace: it is packed full. `scBuildShopStorage()` fills it with instanced shelves, crates/boxes and stored motors (3 instanced draw calls) and outlines one empty spot labeled "Future bay (2027)" (`SC_FUTURE_BAY`). Roof stays off so it shows.
+- `SC_BAYS` removed. `SC_STANDS` = 8 outdoor work stands south of the shop (rows z 136.5 and 146). Day jobs fill the stands, then zone C. In-progress shop/yard boats take a free stand; the rest go to zone C. Nothing is placed inside building 1.
+- 12607 is the owners' house: house colors, chimney, porch, windows, lawn; label "Owners' house (12607)".
+- "North entrance" / "South entrance" labels at the two Route 50 driveways. Cache-bust `sc4`.

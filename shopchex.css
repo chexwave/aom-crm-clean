@@ -242,3 +242,27 @@ button.cal-shopchex-note:hover { background: #0B1F3A; color: #fff; border-color:
 
 /* shrink stat text on narrow phones so numbers stay on one line */
 @media (max-width: 420px) { .sc-mstats b { font-size: 11px; } .sc-mstats span { padding: 3px 4px; } }
+
+/* ---------- Real AOM site: view presets + soft building labels ---------- */
+.sc-views { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 0.1rem 1.6rem 0.35rem 0; }
+.sc-views .sc-btn { height: 30px; font-size: 12px; padding: 0 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-views .sc-btn:first-child { grid-column: 1 / -1; }
+.sc-views .sc-btn.on { background: #0B1F3A; color: #fff; border-color: #0B1F3A; }
+.sc-zc, .sc-zs, .sc-zm { display: inline-block; min-width: 16px; text-align: center; border-radius: 4px; color: #fff; font-size: 11px; padding: 0 3px; }
+.sc-zc { background: #E07A12; } .sc-zs { background: #C9A10C; } .sc-zm { background: #2E8F3E; }
+.sc-slabel {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  font: 600 10.5px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0B1F3A;
+  background: rgba(255,255,255,0.72); border-radius: 6px; padding: 1px 6px; letter-spacing: 0.01em;
+  box-shadow: 0 1px 3px rgba(11,31,58,0.15);
+}
+.sc-slabel-main { background: rgba(11,31,58,0.82); color: #fff; border-bottom: 2px solid #C41E3A; font-size: 11px; }
+.sc-key { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11.5px; color: #26324A; margin: 0.15rem 0; }
+.sc-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sc-kdot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.sc-legend .sc-switch { padding: 0.25rem 0 0.2rem; }
+.sc-legend p.sc-key { padding-right: 0; margin: 0.1rem 0 0.25rem; }
+.sc-legend p.sc-hint { margin: 0; }
+.sc-slabel.sc-slabel-house { background: rgba(239,227,198,0.9); color: #5A3A22; border-bottom: 2px solid #6B4A33; }
+.sc-slabel.sc-slabel-future { background: rgba(255,255,255,0.9); color: #1D4E89; border: 1.5px dashed #C41E3A; font-weight: 700; }
+.sc-slabel.sc-slabel-entry { background: rgba(11,31,58,0.7); color: #fff; font-size: 10px; }
