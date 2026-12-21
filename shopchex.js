@@ -5,7 +5,7 @@
    Boats are gray placeholders sized from the boat record. No record
    fields are added or changed here. */
 
-var scState = { day: "", mode: "day", sheet: null, selected: null, legend: false, pending: null, storage: null, view: "shop" };
+var scState = { day: "", mode: "day", sheet: null, selected: null, legend: false, pending: null, storage: null, view: "shop", t: null, playing: false, speed: 1, scrubOpen: true, views: false, saveOpen: false, hotspots: null, viewNote: "" };
 var scWorld = null;          // live three.js world (null when the page is closed)
 var scWorldToken = 0;        // bumps on every enter/leave so late async loads are dropped
 var scThreeLib = null;       // cached module imports
@@ -290,6 +290,8 @@ function renderShopChex() {
   return `
   <div class="sc-page" id="scPage" data-testid="shopchex">
     <div class="sc-world" id="scWorld" data-testid="sc-world"></div>
+    <div class="sc-tint" id="scTint" aria-hidden="true"></div>
+    <div class="sc-hotspots" id="scHotspots"></div>
     <div class="sc-labels" id="scLabels" aria-hidden="false"></div>
     <div class="sc-ui" id="scUi"></div>
     <div class="sc-loading" id="scLoading" data-testid="sc-loading">Loading the shop…</div>
@@ -336,13 +338,16 @@ function scRenderUI() {
     ${weekRow}
     <div class="sc-dock sc-dock-left">
       <button type="button" class="sc-chip ${scState.sheet ? "on" : ""}" data-testid="sc-jobs-chip" onclick="scToggleSheet()">
-        <span>Jobs <b>${listJobs}</b></span><span class="sc-chip-sep"></span><span class="${needs.length ? "sc-needs" : ""}">Needs <b>${needs.length}</b></span>
+        <span>Jobs <b>${listJobs}</b></span>${scScrubOn() && scWorld ? `<span class="sc-chip-sep"></span><span class="sc-now-count">Now <b>${scActiveNow()}</b></span>` : ""}<span class="sc-chip-sep"></span><span class="${needs.length ? "sc-needs" : ""}">Needs <b>${needs.length}</b></span>
       </button>
     </div>
     <div class="sc-dock sc-dock-right">
+      <button type="button" class="sc-btn sc-viewsbtn ${scState.views ? "on" : ""}" data-testid="sc-views-btn" aria-expanded="${!!scState.views}" onclick="scToggleViews()">Views</button>
       <button type="button" class="sc-btn sc-round" title="Reset view" aria-label="Reset view" data-testid="sc-reset" onclick="scResetView()">⟲</button>
       <button type="button" class="sc-btn sc-round ${scState.legend ? "on" : ""}" title="What am I looking at?" aria-label="Legend" data-testid="sc-legend-btn" onclick="scToggleLegend()">?</button>
     </div>
+    <div class="sc-scrub-wrap" data-testid="sc-scrub-wrap">${scScrubHTML()}</div>
+    ${scState.views ? scViewsHTML() : ""}
     ${scState.legend ? scLegendHTML() : ""}
     ${scState.sheet ? scSheetHTML(week, weekDays, dayJobs, needs) : ""}
     ${scState.selected ? scCardHTML() : ""}`;
@@ -353,7 +358,7 @@ function scLegendHTML() {
   const ids = { yard: "sc-view-yard", shop: "sc-view-shop", cust: "sc-view-cust", storage: "sc-view-storage", motors: "sc-view-motors" };
   return `<div class="sc-legend" data-testid="sc-legend">
     <button type="button" class="sc-x" aria-label="Close" onclick="scToggleLegend()">✕</button>
-    <div class="sc-views" data-testid="sc-views">${Object.keys(ids).map(k => `<button type="button" class="sc-btn ${scState.view === k ? "on" : ""}" data-testid="${ids[k]}" onclick="scPickView('${k}')">${SC_VIEWS[k].label}</button>`).join("")}</div>
+    <div class="sc-views" data-testid="sc-views">${Object.keys(ids).map(k => `<button type="button" class="sc-btn ${scState.view === k ? "on" : ""}" data-testid="${ids[k]}" onclick="scPickView('${k}')">${({ yard: "Whole yard", shop: "Shop & stands", cust: "Front yard", storage: "AOM storage", motors: "Motor section" })[k]}</button>`).join("")}</div>
     <p class="sc-key"><span><i class="sc-kdot" style="background:#1D4E89"></i>Tech pad</span><span><i class="sc-kdot" style="background:#2F6FD6"></i>AOM storage</span><span><i class="sc-kdot" style="background:#9AA1AA"></i>Stand-in boat</span></p>
     <p class="sc-key"><span><b class="sc-zc">C</b> Customers</span><span><b class="sc-zs">S</b> Storage</span><span><b class="sc-zm">M</b> Motors</span><span><b>1</b> Shop <b>2</b> Sales</span></p>
     <label class="sc-switch" data-testid="sc-storage-toggle">
@@ -492,13 +497,24 @@ function scOpenRecord(id) {
   else show("job", id);
 }
 function scSetDay(key) {
+  const prev = scState.day;
   scState.day = scKey(key);
+  if (scScrubOn() && prev !== scState.day) {
+    const at = scScrubAt();
+    const idx = Math.max(0, scScrubDays().indexOf(scState.day));
+    scState.t = idx * 1440 + at.min;
+  }
   scState.selected = null;
   scRenderUI();
   scPlaceBoats();
 }
 function scStep(n) { scSetDay(scAddDays(scState.day, scState.mode === "week" ? n * 7 : n)); }
-function scSetMode(m) { scState.mode = m === "week" ? "week" : "day"; scRenderUI(); }
+function scSetMode(m) {
+  const at = scScrubAt();
+  scState.mode = m === "week" ? "week" : "day";
+  if (scScrubOn()) { const idx = Math.max(0, scScrubDays().indexOf(scState.day)); scState.t = idx * 1440 + at.min; }
+  scRenderUI();
+}
 function scToggleSheet(force) {
   scState.sheet = (force === undefined ? !scState.sheet : !!force) ? "jobs" : null;
   if (scState.sheet && scIsPhone()) scState.selected = null;
@@ -600,6 +616,7 @@ function scEnter() {
 }
 function scLeave() {
   document.body.classList.remove("sc-on");
+  scState.playing = false;
   scWorldToken++;
   if (scWorld) {
     const w = scWorld;
@@ -627,6 +644,7 @@ function scKey_onKey(e) {
   else if (scState.selected) scSelect(null);
   else if (scState.sheet) scToggleSheet(false);
   else if (scState.legend) scToggleLegend();
+  else if (scState.views) scToggleViews();
 }
 function scHasWebGL2() {
   try {
@@ -721,7 +739,8 @@ function scBuildWorld(lib) {
   controls.maxDistance = 420;
   controls.screenSpacePanning = false;
 
-  scene.add(new THREE.HemisphereLight("#FFFFFF", "#8FA37E", 1.35));
+  const hemi = new THREE.HemisphereLight("#FFFFFF", "#8FA37E", 1.35);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight("#FFF8EE", 2.9);
   sun.position.set(SC_SITE.cx - 46, 80, SC_SITE.cz + 58);
   const fill = new THREE.DirectionalLight("#E6F0FF", 0.7);
@@ -737,12 +756,15 @@ function scBuildWorld(lib) {
   sun.target.position.set(SC_SITE.cx, 0, SC_SITE.cz);
   scene.add(sun, sun.target);
 
-  scWorld = { THREE, lib, renderer, scene, camera, controls, host, groups: [], boatRoot: new THREE.Group(), storageRoot: new THREE.Group(), storageItems: [], meshes: [], raf: 0, mats: {}, loader: new lib.GLTFLoader() };
+  scWorld = { THREE, lib, renderer, scene, camera, controls, host, sun, hemi, groups: [], boatRoot: new THREE.Group(), storageRoot: new THREE.Group(), storageItems: [], meshes: [], raf: 0, mats: {}, loader: new lib.GLTFLoader() };
   scWorld.storageRoot.visible = scStorageOn();
   scene.add(scWorld.boatRoot, scWorld.storageRoot);
   scBuildGround();
   scResize();
   scResetView(true);
+  scApplySun();
+  scBuildHotspots();
+  controls.addEventListener("start", () => { if (scWorld && scWorld.anim) scWorld.anim = null; });
 
   controls.addEventListener("change", scRequestRender);
   scWorld.ro = new ResizeObserver(() => scResize());
@@ -1479,8 +1501,10 @@ function scPlaceBoats() {
       if (o.material && o.material.transparent && o.material !== w.mats[o.material.name]) o.material.dispose();
     });
   }
-  w.groups = scPlacements(scState.day);
+  if (scScrubOn()) { const at = scScrubAt(); w.groups = scPlacementsAt(at.day, at.min); }
+  else w.groups = scPlacements(scState.day);
   w.meshes = w.groups.map(g => { const m = scMakeBoat(g); g.obj = m; return m; });
+  scApplyPhaseLook();
   // labels (customer boats + AOM storage)
   scBuildLabels();
   const page = document.getElementById("scPage");
@@ -1512,7 +1536,7 @@ function scHighlight() {
 /* camera for a preset: fit the area on screen from the preset's angle */
 function scViewPose(name) {
   const w = scWorld, THREE = w.THREE;
-  const v = SC_VIEWS[name] || SC_VIEWS.shop;
+  const v = scAllViews()[name] || SC_VIEWS.shop;
   const phone = scIsPhone();
   const aspect = w.camera.aspect || 1;
   const portrait = aspect < 1.15;
@@ -1556,7 +1580,7 @@ function scPerf() {
 }
 function scResetView(silent) {
   if (!scWorld) return;
-  scGoView("shop", true);
+  scGoAny(scDefaultView(), true);
   if (!silent) scRequestRender();
 }
 function scFocusOn(key) {
@@ -1608,8 +1632,12 @@ function scFrame(now) {
   w.raf = 0;
   let more = false;
   if (w.anim) { more = w.anim(now); if (!more) w.anim = null; }
+  if (w.moveAnim) { const m = w.moveAnim(now); if (m) more = true; else w.moveAnim = null; scApplyPhaseLook(); }
+  if (scState.playing) { if (scPlayTick(now)) more = true; }
+  w.boatRoot.children.forEach(c => { if (c.userData && c.userData.ring && c.userData.ring.visible) { c.userData.ring.position.x = c.position.x; c.userData.ring.position.z = c.position.z; } });
   w.renderer.render(w.scene, w.camera);
   scUpdateLabels();
+  scUpdateHotspots();
   if (more) scRequestRender();
 }
 
@@ -1698,6 +1726,7 @@ function scBindPicking() {
     const quick = performance.now() - down.t < 600;
     down = null;
     if (moved > 8 || !quick || !scWorld) return;
+    if (scState.views) { scState.views = false; scRenderUI(); }
     const r = el.getBoundingClientRect();
     const THREE = w.THREE;
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -1977,7 +2006,7 @@ function scBuildLabels() {
     const cust = scCustomerName(g.boat, g.jobs[0]);
     return `<button type="button" class="sc-label sc-src-${g.source}" data-testid="sc-label" data-key="${scEsc(g.key)}" style="--tc:${scEsc(scTechColor(tech))}" onclick="scSelect('${scEsc(g.key)}')">
       <span class="sc-l1">${scEsc(scGroupTitle(g))}</span>
-      <span class="sc-l2">${scEsc(cust || "No customer")} · <em class="sc-st-${scStatusClass(st)}">${scEsc(st)}</em></span>
+      <span class="sc-l2">${scEsc(cust || "No customer")} · <em class="sc-st-${scStatusClass(st)}">${scEsc(st)}</em>${scPhaseText(g) ? ` · <em class="sc-phase sc-phase-${g.phase}">${scEsc(scPhaseText(g))}</em>` : ""}</span>
     </button>`;
   }).join("");
   const store = (scStorageOn() ? w.storageItems : []).map(it => `<button type="button" class="sc-label sc-src-storage" data-testid="sc-storage-label" data-key="${scEsc(it.key)}" onclick="scSelect('${scEsc(it.key)}')">
@@ -2067,3 +2096,636 @@ show = function(view, id) {
   if (view === "shopchex") scEnter();
   return r;
 };
+
+/* ================= Phase 2: time scrubber + views, saved angles, hotspots ================= */
+
+/* ---------- Time scrubber ----------
+   scState.t = null  -> "All day": the normal day placement (every job of the day on its stand)
+   scState.t = minutes from the start of the picked day (day mode) or from Monday 00:00 (week mode)
+   Shop hours on the slider: 7:00 AM to 6:00 PM, 15 minute steps. Read-only: nothing is written to CRM records. */
+var SC_T0 = 7 * 60, SC_T1 = 18 * 60, SC_TSTEP = 15;
+var SC_DEFAULT_WINDOWS = [[13 * 60, 17 * 60], [8 * 60, 12 * 60], [10 * 60, 14 * 60]];   // any-time jobs: afternoon first, then morning, midday
+
+function scClockMin(s) { const m = String(s || "").match(/T(\d{2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+function scFmtClockMin(min) {
+  min = Math.round(min);
+  let h = Math.floor(min / 60) % 24, m = min % 60;
+  const ap = h >= 12 ? "PM" : "AM";
+  h = h % 12; if (h === 0) h = 12;
+  return h + ":" + String(m).padStart(2, "0") + " " + ap;
+}
+function scDayDiff(a, b) { return Math.round((scDate(a) - scDate(b)) / 86400000); }
+function scScrubOn() { return scState.t !== null && scState.t !== undefined; }
+function scScrubDays() {
+  if (scState.mode === "week") { const ws = scWeekStart(scState.day); return Array.from({ length: 7 }, (_, i) => scAddDays(ws, i)); }
+  return [scState.day];
+}
+/* the day + minute of day the scrubber points at */
+function scScrubAt() {
+  const days = scScrubDays();
+  if (!scScrubOn()) return { day: scState.day, min: null, idx: days.indexOf(scState.day) };
+  const idx = Math.max(0, Math.min(days.length - 1, Math.floor(scState.t / 1440)));
+  return { day: days[idx], min: scState.t - idx * 1440, idx };
+}
+function scScrubText() {
+  if (!scScrubOn()) return "All day";
+  const at = scScrubAt();
+  const pre = scState.mode === "week" ? scDate(at.day).toLocaleDateString("en-US", { weekday: "short" }) + " " : "";
+  return pre + scFmtClockMin(at.min);
+}
+/* Work window of a job on a day, in minutes. Jobs with no clock time get a morning / midday / afternoon window by order. */
+function scJobWindow(j, day, anyIdx) {
+  const sch = j.schedule || {};
+  const anytime = scTimeText(j) === "Any time";
+  const s = scKey(sch.start || day), e = sch.end ? scKey(sch.end) : s;
+  if (!anytime && scClockMin(sch.start) !== null) {
+    let start = s < day ? SC_T0 : scClockMin(sch.start);
+    let end;
+    if (sch.end && scClockMin(sch.end) !== null && e >= s) end = e > day ? SC_T1 : scClockMin(sch.end);
+    else if (sch.durationHours) end = start + Number(sch.durationHours) * 60;
+    else end = start + 120;
+    if (!(end > start)) end = start + 60;
+    return { start, end, guessed: false };
+  }
+  const wdw = SC_DEFAULT_WINDOWS[(anyIdx || 0) % 3];
+  return { start: wdw[0], end: wdw[1], guessed: true };
+}
+/* Where a day-job boat is at a minute: "before" (waiting in the front yard), "during" (on its work stand), "after" (back in the front yard) */
+function scGroupPhase(g, day, min, anyIdx) {
+  let before = true, after = true, win = null;
+  g.jobs.forEach(j => {
+    const wd = scJobWindow(j, day, anyIdx);
+    if (!win) win = wd;
+    if (min >= wd.start) before = false;
+    if (min < wd.end) after = false;
+  });
+  g.window = win;
+  return before ? "before" : after ? "after" : "during";
+}
+function scPhaseText(g) {
+  if (!scScrubOn() || !g.phase) return "";
+  if (g.phase === "during") return "Working now";
+  if (g.phase === "before") return "Waiting in front yard";
+  return scGroupStatus(g) === "Ready for pickup" || g.jobs.every(scComplete) ? "Ready for pickup" : "Back in front yard";
+}
+
+/* Time-aware placement for the scrubbed minute */
+function scPlacementsAt(day, min) {
+  const groups = [], byKey = {};
+  scJobsOnDay(day).forEach(j => {
+    const boat = scBoatFor(j);
+    const k = boat ? "b:" + boat.id : (j.boat ? "n:" + String(j.boat).toLowerCase() + ":" + (j.customerId || "") : "j:" + j.id);
+    if (!byKey[k]) { byKey[k] = { key: k, boat, jobs: [], source: "day" }; groups.push(byKey[k]); }
+    byKey[k].jobs.push(j);
+  });
+  let anyIdx = 0;
+  groups.forEach(g => {
+    const any = g.jobs.every(j => scTimeText(j) === "Any time");
+    g.phase = scGroupPhase(g, day, min, any ? anyIdx : 0);
+    if (any) anyIdx++;
+  });
+  const stands = SC_STANDS.slice();
+  const yard = SC_YARD.slice();
+  const out = [];
+  // boats being worked on right now take the work stands, in time order
+  groups.filter(g => g.phase === "during").forEach(g => {
+    const spot = stands.length ? stands.shift() : yard.shift();
+    if (spot) out.push(Object.assign(g, { spot }));
+  });
+  // boats at the shop right now that are in progress but not on today's schedule keep a stand if one is free
+  const list = typeof boats !== "undefined" ? boats : [];
+  const jobList = typeof jobs !== "undefined" ? jobs : [];
+  const others = [];
+  list.forEach(b => {
+    if (!b || byKey["b:" + b.id]) return;
+    if (b.status && b.status !== "Active") return;
+    if (!/shop|yard/i.test(String(b.location || ""))) return;
+    const recs = jobList.filter(j => !j.mergedInto && (j.boatId === b.id) && scStage(j) !== "Estimate" && scStage(j) !== "Archive");
+    others.push({ key: "b:" + b.id, boat: b, jobs: recs, source: "yard" });
+  });
+  const shopNow = min >= SC_T0 && min < SC_T1;
+  others.forEach(g => {
+    if (shopNow && stands.length && scGroupStatus(g) === "In Progress") out.push(Object.assign(g, { spot: stands.shift() }));
+    else if (yard.length) out.push(Object.assign(g, { spot: yard.shift() }));
+  });
+  // day boats waiting for their time, or done for the day, wait in the front yard (zone C)
+  groups.filter(g => g.phase !== "during").forEach(g => {
+    if (yard.length) out.push(Object.assign(g, { spot: yard.shift() }));
+  });
+  return out;
+}
+function scActiveNow() {
+  const w = scWorld;
+  if (!w) return 0;
+  return w.groups.filter(g => g.source === "day" && (!scScrubOn() || g.phase === "during")).length;
+}
+
+/* Sun and sky over the shop day: warm low morning light, bright midday, golden late afternoon */
+var SC_SUN_KEYS = [
+  { m: 7 * 60, sun: "#FFC48A", si: 2.2, sky: "#FFE0C2", hemi: 1.1, fog: "#F3DCC8", az: -80, el: 14 },
+  { m: 9 * 60, sun: "#FFE3C2", si: 2.6, sky: "#F3E8DC", hemi: 1.25, fog: "#E6E6E2", az: -60, el: 32 },
+  { m: 12 * 60, sun: "#FFF8EE", si: 2.9, sky: "#FFFFFF", hemi: 1.35, fog: "#DCEAF6", az: -10, el: 68 },
+  { m: 15 * 60, sun: "#FFEBCB", si: 2.7, sky: "#FFF1DC", hemi: 1.25, fog: "#E9E4DA", az: 40, el: 42 },
+  { m: 17 * 60, sun: "#FFB36B", si: 2.3, sky: "#FFD9B0", hemi: 1.05, fog: "#F2D2B0", az: 70, el: 18 },
+  { m: 18 * 60, sun: "#FF9A55", si: 1.9, sky: "#F7C39A", hemi: 0.95, fog: "#EBC0A0", az: 82, el: 9 }
+];
+function scApplySun() {
+  const w = scWorld;
+  if (!w || !w.sun) return;
+  const THREE = w.THREE;
+  let k;
+  if (!scScrubOn()) k = { sun: "#FFF8EE", si: 2.9, sky: "#FFFFFF", hemi: 1.35, fog: "#DCEAF6", az: null };
+  else {
+    const min = scScrubAt().min;
+    let i = 0;
+    while (i < SC_SUN_KEYS.length - 2 && min > SC_SUN_KEYS[i + 1].m) i++;
+    const a = SC_SUN_KEYS[i], b = SC_SUN_KEYS[i + 1];
+    const f = Math.max(0, Math.min(1, (min - a.m) / (b.m - a.m)));
+    const mix = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), f);
+    k = { sun: mix(a.sun, b.sun), si: a.si + (b.si - a.si) * f, sky: mix(a.sky, b.sky), hemi: a.hemi + (b.hemi - a.hemi) * f, fog: mix(a.fog, b.fog), az: a.az + (b.az - a.az) * f, el: a.el + (b.el - a.el) * f };
+  }
+  w.sun.color.set(k.sun);
+  w.sun.intensity = k.si;
+  if (w.hemi) w.hemi.intensity = k.hemi;
+  w.renderer.domElement.style.filter = "";
+  if (w.scene.background && w.scene.background.isTexture) {
+    // tint the sky by multiplying: done with a CSS filter on the canvas background is not possible, so tint fog + a sky color overlay
+  }
+  if (w.scene.fog) w.scene.fog.color.set(k.fog);
+  if (k.az !== null) {
+    const az = THREE.MathUtils.degToRad(k.az), el = THREE.MathUtils.degToRad(k.el), R = 110;
+    w.sun.position.set(SC_SITE.cx + Math.sin(az) * Math.cos(el) * R, Math.sin(el) * R + 6, SC_SITE.cz + Math.cos(az) * Math.cos(el) * R * 0.6 + 20);
+  } else {
+    w.sun.position.set(SC_SITE.cx - 46, 80, SC_SITE.cz + 58);
+  }
+  // warm / golden tint over the picture, very light
+  const tint = document.getElementById("scTint");
+  if (tint) {
+    let css = "transparent";
+    if (scScrubOn()) {
+      const c = new THREE.Color(k.sky);
+      const warm = Math.max(0, Math.min(1, (c.r - c.b) * 2.2));
+      css = `rgba(${Math.round(255)}, ${Math.round(170 + 60 * (1 - warm))}, ${Math.round(90 + 120 * (1 - warm))}, ${(warm * 0.22).toFixed(3)})`;
+    }
+    tint.style.background = css;
+  }
+  const page = document.getElementById("scPage");
+  if (page) page.setAttribute("data-sun", scScrubOn() ? String(Math.round(scScrubAt().min)) : "all");
+  scRequestRender();
+}
+
+function scScrubMax() { return scScrubDays().length * 1440 - (1440 - SC_T1); }
+function scSetScrub(t, opts) {
+  const o = opts || {};
+  if (t === null || t === undefined) scState.t = null;
+  else {
+    const days = scScrubDays().length;
+    t = Math.round(t / SC_TSTEP) * SC_TSTEP;
+    // keep inside shop hours of each day
+    let idx = Math.floor(t / 1440), m = t - idx * 1440;
+    if (m < SC_T0) m = SC_T0;
+    if (m > SC_T1) m = SC_T1;
+    idx = Math.max(0, Math.min(days - 1, idx));
+    scState.t = idx * 1440 + m;
+    if (scState.mode === "week") {
+      const d = scScrubDays()[idx];
+      if (d !== scState.day) scState.day = d;
+    }
+  }
+  scApplyScrub(!o.keepPlaying);
+}
+function scUpdateScrubInPlace() {
+  // while playing, refresh only the time text, counts and slider so the buttons stay still under the user's finger
+  const bar = document.querySelector("[data-testid=sc-scrubber]");
+  const on = scScrubOn(), active = scActiveNow();
+  const chip = document.querySelector("[data-testid=sc-jobs-chip]");
+  const nc = chip ? chip.querySelector(".sc-now-count b") : null;
+  if (!bar || (on && !nc) || (!on && nc)) { scRenderUI(); return; }
+  if (nc) nc.textContent = String(active);
+  bar.classList.toggle("timed", on);
+  const tEl = bar.querySelector("[data-testid=sc-scrub-time]");
+  if (tEl && tEl.firstChild && tEl.firstChild.nodeType === 3) tEl.firstChild.nodeValue = scScrubText();
+  const aEl = bar.querySelector("[data-testid=sc-active-now]");
+  if (aEl) aEl.textContent = on ? active + " working" : active + " jobs";
+  const rEl = bar.querySelector("[data-testid=sc-time-reset]");
+  if (rEl) rEl.classList.toggle("dim", !on);
+  if (scState.mode === "week") {
+    const d = scScrubAt().day;
+    bar.querySelectorAll(".sc-scrub-days span").forEach((sp, i) => sp.classList.toggle("on", scScrubDays()[i] === d && on));
+  }
+  scSyncSlider();
+}
+function scApplyScrub(stopPlay, inPlace) {
+  if (stopPlay) scPause();
+  const w = scWorld;
+  if (w) {
+    const at = scScrubAt();
+    const next = scScrubOn() ? scPlacementsAt(at.day, at.min) : scPlacements(scState.day);
+    scMoveBoats(next);
+  }
+  scApplySun();
+  if (inPlace && scState.playing) scUpdateScrubInPlace(); else scRenderUI();
+}
+function scScrubInput(v) {
+  v = Number(v);
+  if (v < 0) scSetScrub(null);
+  else {
+    // slider counts shop minutes only: map back to day minutes
+    const perDay = SC_T1 - SC_T0;
+    const idx = Math.floor(v / perDay), m = SC_T0 + (v - idx * perDay);
+    scSetScrub(idx * 1440 + m);
+  }
+}
+function scScrubSliderValue() {
+  if (!scScrubOn()) return -1;
+  const at = scScrubAt();
+  return at.idx * (SC_T1 - SC_T0) + (at.min - SC_T0);
+}
+function scResetTime() { scPause(); scState.t = null; scApplyScrub(false); }
+function scGoNow() {
+  const today = scToday();
+  const days = scScrubDays();
+  let idx = days.indexOf(today);
+  if (idx < 0) { scState.day = today; idx = scScrubDays().indexOf(today); }
+  const now = new Date();
+  let m = now.getHours() * 60 + now.getMinutes();
+  m = Math.max(SC_T0, Math.min(SC_T1, m));
+  scSetScrub(idx * 1440 + m);
+}
+/* keep the slider knob in step while playing (the bar is not rebuilt every tick while dragging) */
+function scSyncSlider() {
+  const el = document.querySelector("[data-testid=sc-time-slider]");
+  if (el && document.activeElement !== el) el.value = String(scScrubSliderValue());
+}
+function scTogglePlay() { if (scState.playing) scPause(); else scPlay(); }
+function scPlay() {
+  if (!scScrubOn()) {
+    const idx = Math.max(0, scScrubDays().indexOf(scState.day));
+    scState.t = idx * 1440 + SC_T0;
+  } else {
+    const at = scScrubAt();
+    if (at.min >= SC_T1 && (scState.mode !== "week" || at.idx === scScrubDays().length - 1)) scState.t = at.idx * 1440 + SC_T0;
+  }
+  scState.playing = true;
+  scPlayClock = { last: performance.now(), acc: 0 };
+  scApplyScrub(false);
+  scRequestRender();
+}
+function scPause() {
+  if (!scState.playing) return;
+  scState.playing = false;
+  scRenderUI();
+}
+var scPlayClock = null;
+/* called every frame while playing: 1x = one shop hour every 1.2 s */
+function scPlayTick(now) {
+  if (!scState.playing || !scPlayClock) return false;
+  const dt = Math.min(250, now - scPlayClock.last);
+  scPlayClock.last = now;
+  scPlayClock.acc += dt * (scState.speed || 1) * (60 / 1200);
+  if (scPlayClock.acc >= SC_TSTEP) {
+    const steps = Math.floor(scPlayClock.acc / SC_TSTEP);
+    scPlayClock.acc -= steps * SC_TSTEP;
+    const at = scScrubAt();
+    let idx = at.idx, m = at.min + steps * SC_TSTEP;
+    const days = scScrubDays().length;
+    if (m > SC_T1) {
+      if (scState.mode === "week" && idx < days - 1) { idx++; m = SC_T0; }
+      else { m = SC_T1; scState.t = idx * 1440 + m; scState.playing = false; scApplyScrub(false); return false; }
+    }
+    scState.t = idx * 1440 + m;
+    let dayChanged = false;
+    if (scState.mode === "week") { const d = scScrubDays()[idx]; dayChanged = d !== scState.day; scState.day = d; }
+    scApplyScrub(false, !dayChanged);
+  }
+  return scState.playing;
+}
+function scCycleSpeed() {
+  scState.speed = scState.speed === 4 ? 1 : (scState.speed === 2 ? 4 : 2);
+  scRenderUI();
+}
+function scToggleScrubBar() { scState.scrubOpen = !scState.scrubOpen; if (!scState.scrubOpen) scPause(); scRenderUI(); }
+
+function scScrubHTML() {
+  const perDay = SC_T1 - SC_T0;
+  const max = scScrubDays().length * perDay;
+  const val = scScrubSliderValue();
+  const on = scScrubOn();
+  const active = scActiveNow();
+  if (!scState.scrubOpen) {
+    return `<button type="button" class="sc-chip sc-timechip ${on ? "on" : ""}" data-testid="sc-time-chip" onclick="scToggleScrubBar()" aria-label="Show the time bar">Time · ${scEsc(scScrubText())}</button>`;
+  }
+  const days = scScrubDays();
+  const ticks = scState.mode === "week" ? `<div class="sc-scrub-days" aria-hidden="true">${days.map(d => `<span class="${d === scScrubAt().day && on ? "on" : ""}">${scDate(d).toLocaleDateString("en-US", { weekday: "short" }).slice(0, 2)}</span>`).join("")}</div>` : "";
+  return `<div class="sc-scrub ${on ? "timed" : ""}" data-testid="sc-scrubber">
+    <button type="button" class="sc-sb sc-play" data-testid="sc-play" aria-label="${scState.playing ? "Pause" : "Play"}" onclick="scTogglePlay()">${scState.playing ? "Pause" : "Play"}</button>
+    ${scState.playing ? `<button type="button" class="sc-sb sc-speed" data-testid="sc-speed" aria-label="Play speed" onclick="scCycleSpeed()">${scState.speed || 1}x</button>` : ""}
+    <div class="sc-scrub-mid">
+      <input type="range" class="sc-range" data-testid="sc-time-slider" min="-1" max="${max}" step="1" value="${val}" aria-label="Time" oninput="scScrubInput(this.value)">
+    </div>
+    <div class="sc-scrub-time" data-testid="sc-scrub-time">${scEsc(scScrubText())}<small data-testid="sc-active-now">${on ? active + " working" : active + " jobs"}</small></div>
+    <button type="button" class="sc-sb" data-testid="sc-time-now" onclick="scGoNow()">Now</button>
+    <button type="button" class="sc-sb ${on ? "" : "dim"}" data-testid="sc-time-reset" onclick="scResetTime()">All day</button>
+    <button type="button" class="sc-sb sc-hide" data-testid="sc-time-hide" aria-label="Hide the time bar" onclick="scToggleScrubBar()">Hide</button>
+  </div>`;
+}
+
+/* Move boats to a new placement without rebuilding them, sliding from where they are now */
+function scMoveBoats(next) {
+  const w = scWorld;
+  if (!w) return;
+  const old = {};
+  w.groups.forEach(g => { if (g.obj) old[g.key] = { obj: g.obj, spot: g.spot }; });
+  const sameSet = next.length === w.groups.length && next.every(g => old[g.key]);
+  if (!sameSet) {
+    // boats differ (another day): rebuild, then slide in
+    w.groups = next;
+    scRebuildBoats();
+    return;
+  }
+  const moves = [];
+  next.forEach(g => {
+    const o = old[g.key];
+    Object.assign(g, {});
+    g.obj = o.obj;
+    const holder = o.obj;
+    if (o.spot.id !== g.spot.id) {
+      moves.push({ holder, from: holder.position.clone(), to: new w.THREE.Vector3(g.spot.x, g.spot.y, g.spot.z), fromYaw: holder.rotation.y, toYaw: g.spot.yaw || 0, pad: holder.userData.pad, spot: g.spot });
+    }
+  });
+  w.groups = next;
+  w.meshes = next.map(g => g.obj);
+  scBuildLabels();
+  scApplyPhaseLook();
+  if (moves.length) {
+    const t0 = performance.now(), dur = 650;
+    w.moveAnim = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      moves.forEach(mv => {
+        mv.holder.position.lerpVectors(mv.from, mv.to, e);
+        // lift a little while moving so it reads as "being moved"
+        mv.holder.position.y = mv.from.y + (mv.to.y - mv.from.y) * e + Math.sin(Math.PI * e) * 0.6;
+        let dy = mv.toYaw - mv.fromYaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        mv.holder.rotation.y = mv.fromYaw + dy * e;
+        const ring = mv.holder.userData.ring;
+        if (ring) { ring.position.x = mv.holder.position.x; ring.position.z = mv.holder.position.z; }
+        if (mv.pad) {
+          mv.pad.position.x = mv.holder.position.x;
+          mv.pad.position.z = mv.holder.position.z;
+          mv.pad.rotation.y = mv.holder.rotation.y;
+        }
+      });
+      if (k >= 1) {
+        moves.forEach(mv => {
+          mv.holder.position.copy(mv.to);
+          mv.holder.rotation.y = mv.toYaw;
+          if (mv.pad) { mv.pad.position.x = mv.to.x; mv.pad.position.z = mv.to.z; mv.pad.position.y = (mv.spot.kind === "bay" ? 0.13 : 0.05) + 0.005; mv.pad.rotation.set(-Math.PI / 2, mv.toYaw, 0); }
+        });
+        return false;
+      }
+      return true;
+    };
+  }
+  scHighlight();
+  scRequestRender();
+}
+function scRebuildBoats() {
+  const w = scWorld;
+  while (w.boatRoot.children.length) {
+    const c = w.boatRoot.children.pop();
+    c.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material && o.material.transparent && o.material !== w.mats[o.material.name]) o.material.dispose();
+    });
+  }
+  w.meshes = w.groups.map(g => { const m = scMakeBoat(g); g.obj = m; return m; });
+  scBuildLabels();
+  scApplyPhaseLook();
+  const page = document.getElementById("scPage");
+  if (page) page.setAttribute("data-boats", String(w.groups.length));
+  scHighlight();
+  scRequestRender();
+}
+/* active work: a bright ring under boats being worked on at the scrubbed time */
+function scApplyPhaseLook() {
+  const w = scWorld;
+  if (!w) return;
+  w.groups.forEach(g => {
+    const holder = g.obj;
+    if (!holder) return;
+    const active = scScrubOn() && g.source === "day" && g.phase === "during";
+    let ring = holder.userData.ring;
+    if (active && !ring) {
+      const L = holder.userData.length || 6;
+      ring = new w.THREE.Mesh(new w.THREE.RingGeometry(L * 0.55 + 0.6, L * 0.55 + 0.95, 40), new w.THREE.MeshBasicMaterial({ color: "#F2B705", transparent: true, opacity: 0.85, depthWrite: false, side: w.THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.renderOrder = 3;
+      holder.userData.ring = ring;
+      w.boatRoot.add(ring);
+    }
+    if (ring) {
+      ring.visible = active;
+      ring.position.set(holder.position.x, 0.07, holder.position.z);
+    }
+  });
+  const page = document.getElementById("scPage");
+  if (page) page.setAttribute("data-time", scScrubText());
+}
+
+/* ---------- Views: presets, work stands, saved angles, default view, hotspots ---------- */
+var SC_VIEW_LIST = [
+  { id: "yard", label: "Whole yard" },
+  { id: "shop", label: "Shop & stands" },
+  { id: "cust", label: "Front yard" },
+  { id: "storage", label: "AOM storage" },
+  { id: "motors", label: "Motor section" },
+  { id: "house", label: "Owners' house" }
+];
+var SC_EXTRA_VIEWS = {
+  house: { label: "Owners' house", c: [42, 162], hx: 11, hz: 12, elev: 42, azim: -40, dElev: 34, dAzim: -40 },
+  future: { label: "Future bay", c: [43.6, 118.5], hx: 6, hz: 6, elev: 55, azim: -30, dElev: 45, dAzim: -30 }
+};
+function scAllViews() { return Object.assign({}, SC_VIEWS, SC_EXTRA_VIEWS); }
+function scStandView(i) {
+  const s = SC_STANDS[i];
+  return { label: "Work stand " + (i + 1), c: [s.x, s.z], hx: 5.5, hz: 6.5, elev: 46, azim: -25, dElev: 38, dAzim: -25 };
+}
+function scSavedViews() {
+  try { const v = JSON.parse(localStorage.getItem("aom_shopchex_views") || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function scWriteSavedViews(list) { try { localStorage.setItem("aom_shopchex_views", JSON.stringify(list)); } catch (e) {} }
+function scDefaultView() {
+  let v = null;
+  try { v = localStorage.getItem("aom_shopchex_default_view"); } catch (e) {}
+  if (!v) return "shop";
+  if (v.startsWith("saved:")) return scSavedViews().some(s => "saved:" + s.id === v) ? v : "shop";
+  return v;
+}
+function scSetDefaultView(id) {
+  const cur = scDefaultView();
+  const next = cur === id ? "shop" : id;   // tapping the default again goes back to Shop & stands
+  try { localStorage.setItem("aom_shopchex_default_view", next); } catch (e) {}
+  scState.viewNote = next === id ? "Opens here next time" : "Default is Shop & stands again";
+  scRenderUI();
+}
+function scHotspotsOn() {
+  if (scState.hotspots === null || scState.hotspots === undefined) {
+    let v = null;
+    try { v = localStorage.getItem("aom_shopchex_hotspots"); } catch (e) {}
+    scState.hotspots = v === null ? true : v === "1";
+  }
+  return !!scState.hotspots;
+}
+function scSetHotspots(on) {
+  scState.hotspots = !!on;
+  try { localStorage.setItem("aom_shopchex_hotspots", on ? "1" : "0"); } catch (e) {}
+  scBuildHotspots();
+  scRenderUI();
+  scRequestRender();
+}
+function scPoseFor(id) {
+  const w = scWorld;
+  if (!w) return null;
+  if (id && id.startsWith("saved:")) {
+    const s = scSavedViews().find(x => "saved:" + x.id === id);
+    if (s) return { pos: new w.THREE.Vector3(...s.pos), tgt: new w.THREE.Vector3(...s.tgt) };
+    id = "shop";
+  }
+  if (id && id.startsWith("stand")) { const keep = scAllViews; void keep; return scPoseOf(scStandView(+id.slice(5) - 1)); }
+  return scViewPose(id);
+}
+function scPoseOf(v) {
+  const w = scWorld, THREE = w.THREE;
+  const aspect = w.camera.aspect || 1;
+  const portrait = aspect < 1.15;
+  const elev = THREE.MathUtils.degToRad(portrait ? v.elev : v.dElev);
+  const az = THREE.MathUtils.degToRad(portrait ? v.azim : v.dAzim);
+  const ca = Math.abs(Math.cos(az)), sa = Math.abs(Math.sin(az));
+  const hx = v.hx * ca + v.hz * sa, hz = v.hx * sa + v.hz * ca;
+  const tv = Math.tan(THREE.MathUtils.degToRad(w.camera.fov) / 2), th = tv * aspect;
+  const dist = Math.max(hx / th, hz * Math.sin(elev) / tv + hz * Math.cos(elev) * 0.35) * 1.04;
+  const tgt = new THREE.Vector3(v.c[0], 0, v.c[1]);
+  const dir = new THREE.Vector3(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev));
+  return { pos: tgt.clone().addScaledVector(dir, dist), tgt };
+}
+/* go to any view id: preset, stand, saved */
+function scGoAny(id, silent) {
+  const w = scWorld;
+  if (id === "storage" && !scStorageOn()) { scState.storage = true; try { localStorage.setItem("aom_shopchex_storage", "1"); } catch (e) {} scApplyStorage(); }
+  scState.view = id;
+  scState.focusKey = null;
+  if (!w) return;
+  let pose;
+  if (id && id.startsWith("stand")) pose = scPoseOf(scStandView(+id.slice(5) - 1));
+  else if (id && id.startsWith("saved:")) pose = scPoseFor(id);
+  else if (SC_EXTRA_VIEWS[id]) pose = scPoseOf(SC_EXTRA_VIEWS[id]);
+  else pose = scViewPose(id);
+  if (!pose) return;
+  if (silent) { w.camera.position.copy(pose.pos); w.controls.target.copy(pose.tgt); w.controls.update(); scRequestRender(); return; }
+  scFlyTo(pose.pos, pose.tgt, 700);
+}
+function scPickAny(id) {
+  scState.views = false;
+  scState.legend = false;
+  scRenderUI();
+  scGoAny(id);
+}
+function scToggleViews() {
+  scState.views = !scState.views;
+  if (scState.views) { scState.legend = false; scState.sheet = null; if (scIsPhone()) scState.selected = null; }
+  scState.saveOpen = false;
+  scState.viewNote = "";
+  scRenderUI();
+}
+function scOpenSaveView() { scState.saveOpen = true; scRenderUI(); const el = document.getElementById("scSaveName"); if (el) el.focus(); }
+function scCancelSaveView() { scState.saveOpen = false; scRenderUI(); }
+function scSaveView() {
+  const w = scWorld;
+  const el = document.getElementById("scSaveName");
+  if (!w || !el) return;
+  const name = String(el.value || "").trim().slice(0, 24) || "My view " + (scSavedViews().length + 1);
+  const list = scSavedViews();
+  const r = n => Math.round(n * 100) / 100;
+  list.push({ id: Date.now().toString(36), name, pos: w.camera.position.toArray().map(r), tgt: w.controls.target.toArray().map(r) });
+  scWriteSavedViews(list);
+  scState.saveOpen = false;
+  scState.viewNote = "Saved “" + name + "”";
+  scBuildHotspots();
+  scRenderUI();
+}
+function scDeleteView(id) {
+  scWriteSavedViews(scSavedViews().filter(s => s.id !== id));
+  try { if (localStorage.getItem("aom_shopchex_default_view") === "saved:" + id) localStorage.removeItem("aom_shopchex_default_view"); } catch (e) {}
+  scRenderUI();
+  scBuildHotspots();
+}
+function scSaveKey(e) { if (e.key === "Enter") { e.preventDefault(); scSaveView(); } if (e.key === "Escape") { e.stopPropagation(); scCancelSaveView(); } }
+
+function scViewsHTML() {
+  const def = scDefaultView();
+  const star = id => `<button type="button" class="sc-star ${def === id ? "on" : ""}" data-testid="sc-default-view" data-view="${scEsc(id)}" aria-pressed="${def === id}" title="${def === id ? "Default view" : "Set as default"}" aria-label="${def === id ? "Default view" : "Set as default"}" onclick="scSetDefaultView('${scEsc(id)}')">${def === id ? "Default" : "Set default"}</button>`;
+  const saved = scSavedViews();
+  return `<div class="sc-views-drawer" data-testid="sc-views-drawer">
+    <div class="sc-vd-head"><b>Views</b>${scState.viewNote ? `<span class="sc-vd-note" data-testid="sc-view-note">${scEsc(scState.viewNote)}</span>` : ""}<button type="button" class="sc-x" aria-label="Close" data-testid="sc-views-close" onclick="scToggleViews()">✕</button></div>
+    <div class="sc-vd-list">
+      ${SC_VIEW_LIST.map(v => `<div class="sc-vd-row"><button type="button" class="sc-vd-go ${scState.view === v.id ? "on" : ""}" data-testid="sc-view-${v.id}" onclick="scPickAny('${v.id}')">${v.label}</button>${star(v.id)}</div>`).join("")}
+      <div class="sc-vd-sub">Work stands</div>
+      <div class="sc-vd-chips">
+        ${SC_STANDS.map((s, i) => `<button type="button" class="sc-chip-sm ${scState.view === "stand" + (i + 1) ? "on" : ""}" data-testid="sc-view-stand${i + 1}" onclick="scPickAny('stand${i + 1}')" aria-label="Work stand ${i + 1}">${i + 1}</button>`).join("")}
+        <button type="button" class="sc-chip-sm sc-chip-future ${scState.view === "future" ? "on" : ""}" data-testid="sc-view-future" onclick="scPickAny('future')">Future bay</button>
+      </div>
+      <div class="sc-vd-sub">My saved views</div>
+      ${saved.length ? saved.map(s => `<div class="sc-vd-row" data-testid="sc-saved-view" data-id="${scEsc(s.id)}"><button type="button" class="sc-vd-go ${scState.view === "saved:" + s.id ? "on" : ""}" onclick="scPickAny('saved:${scEsc(s.id)}')">${scEsc(s.name)}</button>${star("saved:" + s.id)}<button type="button" class="sc-del" data-testid="sc-delete-view" aria-label="Delete ${scEsc(s.name)}" onclick="scDeleteView('${scEsc(s.id)}')">Delete</button></div>`).join("") : `<p class="sc-vd-empty">None yet. Move the camera, then save it.</p>`}
+      ${scState.saveOpen ? `<div class="sc-save-row" data-testid="sc-save-form"><input id="scSaveName" data-testid="sc-save-name" maxlength="24" placeholder="Name this view" onkeydown="scSaveKey(event)"><button type="button" class="sc-sb sc-primary-sm" data-testid="sc-save-confirm" onclick="scSaveView()">Save</button><button type="button" class="sc-sb" onclick="scCancelSaveView()">Cancel</button></div>`
+        : `<button type="button" class="sc-save-btn" data-testid="sc-save-view" onclick="scOpenSaveView()">+ Save this view</button>`}
+      <label class="sc-switch" data-testid="sc-hotspots-toggle"><input type="checkbox" ${scHotspotsOn() ? "checked" : ""} onchange="scSetHotspots(this.checked)"><span>Hotspots</span></label>
+    </div>
+  </div>`;
+}
+
+/* Hotspots: small pins at key spots; tap one to fly there */
+function scHotspotList() {
+  const list = [
+    { id: "shop", label: "Shop & stands", x: 47, y: 4.5, z: 138 },
+    { id: "cust", label: "Front yard", x: 18.5, y: 2.5, z: 84 },
+    { id: "storage", label: "AOM storage", x: 30, y: 3, z: 60 },
+    { id: "motors", label: "Motor section", x: 90, y: 4, z: 126 },
+    { id: "house", label: "Owners' house", x: 42, y: 7, z: 162 }
+  ];
+  scSavedViews().forEach(s => list.push({ id: "saved:" + s.id, label: s.name, x: s.tgt[0], y: s.tgt[1] + 2.2, z: s.tgt[2], saved: true }));
+  return list;
+}
+function scBuildHotspots() {
+  const host = document.getElementById("scHotspots");
+  const w = scWorld;
+  if (!host || !w) return;
+  const list = scHotspotsOn() ? scHotspotList() : [];
+  host.innerHTML = list.map(h => `<button type="button" class="sc-hot ${h.saved ? "saved" : ""}" data-testid="sc-hotspot" data-view="${scEsc(h.id)}" onclick="scPickAny('${scEsc(h.id)}')"><i></i><span>${scEsc(h.label)}</span></button>`).join("");
+  w.hotspots = list;
+  w.hotEls = Array.from(host.querySelectorAll(".sc-hot"));
+  scRequestRender();
+}
+function scUpdateHotspots() {
+  const w = scWorld;
+  if (!w || !w.hotEls) return;
+  const v = new w.THREE.Vector3();
+  const width = w.size ? w.size[0] : 1, height = w.size ? w.size[1] : 1;
+  const top = scLabelTopLimit() + 4;
+  const placed = [];
+  w.hotspots.forEach((h, i) => {
+    const el = w.hotEls[i];
+    if (!el) return;
+    v.set(h.x, h.y, h.z).project(w.camera);
+    const x = (v.x + 1) / 2 * width, y = (1 - v.y) / 2 * height;
+    if (v.z > 1 || x < 8 || x > width - 8 || y < top || y > height - 96) { el.style.display = "none"; return; }
+    // hide a pin when the camera is already close to its spot
+    const lw = 22, lh = 22;
+    if (placed.some(p => Math.abs(p.x - x) < lw + 4 && Math.abs(p.y - y) < lh + 4)) { el.style.display = "none"; return; }
+    placed.push({ x, y });
+    el.style.display = "";
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+  });
+}
